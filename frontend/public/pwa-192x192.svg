@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="192" height="192">
+  <defs>
+    <radialGradient id="bgGrad192" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#03060B" />
+    </radialGradient>
+    <linearGradient id="cyanNeon192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#00F0FF" />
+    </linearGradient>
+    <linearGradient id="purpleFlare192" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#C084FC" />
+    </linearGradient>
+    <linearGradient id="goldCore192" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bgGrad192)" />
+  <rect width="504" height="504" x="4" y="4" rx="104" fill="none" stroke="#00F0FF" stroke-width="4" stroke-opacity="0.4" />
+
+  <!-- Outer Hex -->
+  <polygon points="256,42 426,140 426,336 256,434 86,336 86,140" fill="none" stroke="#A855F7" stroke-width="4" stroke-opacity="0.35" stroke-dasharray="16, 8" />
+
+  <!-- Chevrons -->
+  <path d="M140,240 L256,134 L372,240 L342,266 L256,188 L170,266 Z" fill="url(#cyanNeon192)" />
+  <path d="M165,300 L256,218 L347,300 L322,322 L256,262 L190,322 Z" fill="url(#purpleFlare192)" />
+  <path d="M195,355 L256,300 L317,355 L297,372 L256,336 L215,372 Z" fill="url(#cyanNeon192)" opacity="0.8" />
+
+  <!-- Core Diamond -->
+  <polygon points="256,230 286,275 256,320 226,275" fill="url(#goldCore192)" />
+
+  <!-- Label -->
+  <text x="256" y="445" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="32" fill="#00F0FF" letter-spacing="6">LEVELUP</text>
+</svg>

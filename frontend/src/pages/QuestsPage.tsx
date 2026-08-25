@@ -1,0 +1,537 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Swords, Plus, Filter, Play, CheckCircle, Clock,
+  Calendar, RefreshCw, Sparkles, MoreVertical, Edit3, Trash2, ArrowRight, Bot
+} from 'lucide-react';
+import { useAuthStore } from '../store/authStore';
+import { useQuestStore } from '../store/questStore';
+import { api } from '../services/api';
+import { Quest } from '../types';
+import { GlowCard } from '../components/common/GlowCard';
+import { sounds } from '../utils/sound';
+import { QuestTacticalGuideModal } from '../components/common/QuestTacticalGuideModal';
+
+export const QuestsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { updateProfileState } = useAuthStore();
+  const { setActiveQuest, openRewardModal } = useQuestStore();
+
+  const [quests, setQuests] = useState<Quest[]>([]);
+  const [selectedType, setSelectedType] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [guideQuest, setGuideQuest] = useState<Quest | null>(null);
+
+  // Custom Quest Modal
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newQuest, setNewQuest] = useState({
+    title: '',
+    type: 'daily',
+    duration_minutes: 30,
+    difficulty: 2,
+    category: 'Knowledge',
+    attribute: 'INT',
+    points: 15,
+  });
+
+  // Reschedule Modal
+  const [rescheduleQuest, setRescheduleQuest] = useState<Quest | null>(null);
+  const [rescheduleAction, setRescheduleAction] = useState<'move' | 'shorten' | 'skip'>('move');
+  const [newStartTime, setNewStartTime] = useState('18:00');
+  const [newEndTime, setNewEndTime] = useState('18:30');
+  const [shorterDuration, setShorterDuration] = useState(15);
+
+  const loadQuests = async () => {
+    try {
+      setLoading(true);
+      const data = await api.quests.getQuests();
+      setQuests(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadQuests();
+  }, []);
+
+  const handleStartQuest = async (quest: Quest) => {
+    try {
+      sounds.playStartQuest();
+      await api.quests.start(quest.id);
+      setActiveQuest(quest);
+      navigate('/session');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleQuickComplete = async (questId: number) => {
+    try {
+      const res = await api.quests.complete(questId);
+      openRewardModal(res);
+      updateProfileState({
+        level: res.new_level,
+        current_xp: res.current_xp,
+        xp_to_next_level: res.xp_to_next_level,
+        total_xp: res.total_xp,
+        rank: res.rank as any,
+      });
+      loadQuests();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCreateQuest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.quests.create({
+        title: newQuest.title,
+        type: newQuest.type as any,
+        duration_minutes: newQuest.duration_minutes,
+        difficulty: newQuest.difficulty,
+        category: newQuest.category,
+        attribute_rewards: [{ attribute: newQuest.attribute as any, points: newQuest.points }],
+      });
+      setShowCreateModal(false);
+      setNewQuest({
+        title: '',
+        type: 'daily',
+        duration_minutes: 30,
+        difficulty: 2,
+        category: 'Knowledge',
+        attribute: 'INT',
+        points: 15,
+      });
+      loadQuests();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleApplyReschedule = async () => {
+    if (!rescheduleQuest) return;
+    try {
+      await api.quests.reschedule(rescheduleQuest.id, {
+        action: rescheduleAction,
+        new_start_time: rescheduleAction === 'move' ? newStartTime : undefined,
+        new_end_time: rescheduleAction === 'move' ? newEndTime : undefined,
+        shorter_duration_minutes: rescheduleAction === 'shorten' ? shorterDuration : undefined,
+      });
+      setRescheduleQuest(null);
+      loadQuests();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const filteredQuests = quests.filter((q) => {
+    if (selectedType !== 'all' && q.type !== selectedType) return false;
+    if (selectedCategory !== 'all' && q.category.toLowerCase() !== selectedCategory.toLowerCase()) return false;
+    return true;
+  });
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Swords className="w-6 h-6 text-cyan-400" />
+            <h1 className="text-2xl font-bold font-hud uppercase tracking-wider text-white">
+              Hunter Quest Log
+            </h1>
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            Active daily quests generated by the scheduling engine according to your priority weights.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 text-slate-950 font-bold text-xs uppercase font-hud tracking-wider shadow-[0_0_20px_rgba(0,240,255,0.3)] transition-all flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> Custom Quest
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-800">
+        <span className="text-xs font-mono text-slate-500 uppercase mr-2 flex items-center gap-1">
+          <Filter className="w-3.5 h-3.5" /> Type:
+        </span>
+        {['all', 'daily', 'weekly', 'main', 'side', 'boss'].map((t) => (
+          <button
+            key={t}
+            onClick={() => setSelectedType(t)}
+            className={`px-3 py-1 rounded-lg text-xs font-mono font-semibold uppercase transition-colors ${
+              selectedType === t
+                ? 'bg-cyan-950 border border-cyan-500 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.2)]'
+                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {/* Quest Grid */}
+      {loading ? (
+        <div className="p-12 text-center text-slate-500 font-mono text-xs">LOADING QUEST MATRIX...</div>
+      ) : filteredQuests.length === 0 ? (
+        <GlowCard className="text-center py-12">
+          <p className="text-slate-400 text-sm">No quests match your selected filter.</p>
+        </GlowCard>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredQuests.map((quest) => {
+            const isCompleted = quest.status === 'completed';
+            const isSkipped = quest.status === 'skipped';
+
+            return (
+              <motion.div
+                key={quest.id}
+                layout
+                className={`relative rounded-2xl p-5 border transition-all ${
+                  isCompleted
+                    ? 'bg-[#0E1626]/50 border-emerald-500/30'
+                    : isSkipped
+                    ? 'bg-slate-900/40 border-slate-800 opacity-60'
+                    : 'bg-[#111827] border-slate-800 hover:border-cyan-500/40 shadow-lg'
+                }`}
+              >
+                {/* Top badges */}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/30 text-[10px] font-mono text-purple-300 uppercase">
+                      {quest.category}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-cyan-400 uppercase">
+                      {quest.type}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-amber-400 font-mono">{'★'.repeat(quest.difficulty)}</span>
+                    {!isCompleted && !isSkipped && (
+                      <button
+                        onClick={() => setRescheduleQuest(quest)}
+                        className="p-1 text-slate-400 hover:text-cyan-300"
+                        title="Reschedule Quest"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <h3 className={`text-base font-bold text-white mb-2 ${isCompleted ? 'line-through text-slate-400' : ''}`}>
+                  {quest.title}
+                </h3>
+
+                {/* Scheduled time */}
+                {quest.scheduled_start && (
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono mb-3">
+                    <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{quest.scheduled_start} – {quest.scheduled_end} ({quest.duration_minutes}m)</span>
+                  </div>
+                )}
+
+                {/* Attribute & XP Rewards */}
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/80 px-2.5 py-0.5 rounded-lg border border-cyan-500/40">
+                    +{quest.xp_reward} XP
+                  </span>
+                  {quest.attribute_rewards?.map((r, i) => (
+                    <span key={i} className="text-[11px] font-mono text-slate-300 bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-800">
+                      +{r.points} {r.attribute}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Tactical Protocol Notes */}
+                {quest.notes && (
+                  <div className="mb-3 p-2.5 rounded-xl bg-slate-900/90 border border-cyan-500/20 text-[11px] text-slate-300 font-sans line-clamp-3 leading-relaxed">
+                    <span className="font-mono text-cyan-400 font-bold text-[10px] block mb-0.5 uppercase tracking-wider">Protocol:</span>
+                    {quest.notes}
+                  </div>
+                )}
+
+                {/* Bottom Actions */}
+                <div className="flex items-center justify-between pt-3 border-t border-slate-800/80">
+                  {isCompleted ? (
+                    <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-xs font-hud uppercase">
+                      <CheckCircle className="w-4 h-4" /> Quest Cleared
+                    </div>
+                  ) : isSkipped ? (
+                    <div className="text-slate-500 font-mono text-xs uppercase">Quest Skipped</div>
+                  ) : (
+                    <div className="flex items-center gap-2 w-full justify-between">
+                      <button
+                        onClick={() => handleStartQuest(quest)}
+                        className="flex-1 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 text-slate-950 font-bold text-xs uppercase font-hud tracking-wider shadow-[0_0_15px_rgba(0,240,255,0.25)] flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-slate-950" /> Start Chamber
+                      </button>
+                      <button
+                        onClick={() => setGuideQuest(quest)}
+                        className="p-2 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 hover:text-white transition-colors"
+                        title="Ask Tactical AI Guide / Doubts"
+                      >
+                        <Bot className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleQuickComplete(quest.id)}
+                        className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-emerald-400 transition-colors"
+                        title="Complete Quest"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* CREATE CUSTOM QUEST MODAL */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#0B0F19] border border-cyan-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
+            <h2 className="text-xl font-bold font-hud uppercase text-cyan-300 tracking-wider">
+              Forge Custom Quest
+            </h2>
+
+            <form onSubmit={handleCreateQuest} className="space-y-3">
+              <div>
+                <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Quest Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Master Binary Search Trees"
+                  value={newQuest.title}
+                  onChange={(e) => setNewQuest({ ...newQuest, title: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Category</label>
+                  <select
+                    value={newQuest.category}
+                    onChange={(e) => setNewQuest({ ...newQuest, category: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white"
+                  >
+                    <option value="Knowledge">Knowledge / Study</option>
+                    <option value="Fitness">Fitness / Strength</option>
+                    <option value="Hobbies">Hobbies / Skill</option>
+                    <option value="Personal Development">Personal Development</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Quest Type</label>
+                  <select
+                    value={newQuest.type}
+                    onChange={(e) => setNewQuest({ ...newQuest, type: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white"
+                  >
+                    <option value="daily">Daily Quest</option>
+                    <option value="weekly">Weekly Quest</option>
+                    <option value="main">Main Quest</option>
+                    <option value="side">Side Quest</option>
+                    <option value="boss">Boss Quest</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Duration (Min)</label>
+                  <input
+                    type="number"
+                    value={newQuest.duration_minutes}
+                    onChange={(e) => setNewQuest({ ...newQuest, duration_minutes: parseInt(e.target.value) || 30 })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Difficulty (1-5)</label>
+                  <select
+                    value={newQuest.difficulty}
+                    onChange={(e) => setNewQuest({ ...newQuest, difficulty: parseInt(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white"
+                  >
+                    <option value={1}>1 - Novice</option>
+                    <option value={2}>2 - Apprentice</option>
+                    <option value={3}>3 - Adept</option>
+                    <option value={4}>4 - Expert</option>
+                    <option value={5}>5 - Master</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Primary Attribute</label>
+                  <select
+                    value={newQuest.attribute}
+                    onChange={(e) => setNewQuest({ ...newQuest, attribute: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-white"
+                  >
+                    <option value="STR">STR (Strength)</option>
+                    <option value="END">END (Endurance)</option>
+                    <option value="INT">INT (Knowledge)</option>
+                    <option value="FOC">FOC (Focus)</option>
+                    <option value="DEX">DEX (Skill)</option>
+                    <option value="DISC">DISC (Discipline)</option>
+                    <option value="SOC">SOC (Social)</option>
+                    <option value="CRE">CRE (Creativity)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Attribute Points</label>
+                  <input
+                    type="number"
+                    value={newQuest.points}
+                    onChange={(e) => setNewQuest({ ...newQuest, points: parseInt(e.target.value) || 10 })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold hover:bg-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-xs uppercase font-hud tracking-wider"
+                >
+                  Forge Quest
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SMART RESCHEDULING MODAL */}
+      {rescheduleQuest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#0B0F19] border border-cyan-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
+            <h2 className="text-xl font-bold font-hud uppercase text-cyan-300 tracking-wider">
+              Smart Rescheduling Protocol
+            </h2>
+            <p className="text-xs text-slate-400">
+              Adjust "{rescheduleQuest.title}" without streak penalty.
+            </p>
+
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer">
+                <input
+                  type="radio"
+                  name="resched"
+                  checked={rescheduleAction === 'move'}
+                  onChange={() => setRescheduleAction('move')}
+                  className="text-cyan-400"
+                />
+                <div className="text-xs text-slate-200">
+                  <div className="font-bold">Move to later time slot today</div>
+                  <div className="text-[11px] text-slate-400 font-mono">Shift scheduled start and end window</div>
+                </div>
+              </label>
+
+              {rescheduleAction === 'move' && (
+                <div className="grid grid-cols-2 gap-2 p-2 bg-slate-950 rounded-xl">
+                  <div>
+                    <label className="text-[10px] text-slate-400 font-mono">New Start Time</label>
+                    <input
+                      type="time"
+                      value={newStartTime}
+                      onChange={(e) => setNewStartTime(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-400 font-mono">New End Time</label>
+                    <input
+                      type="time"
+                      value={newEndTime}
+                      onChange={(e) => setNewEndTime(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer">
+                <input
+                  type="radio"
+                  name="resched"
+                  checked={rescheduleAction === 'shorten'}
+                  onChange={() => setRescheduleAction('shorten')}
+                  className="text-cyan-400"
+                />
+                <div className="text-xs text-slate-200">
+                  <div className="font-bold">Replace with Blitz Version (15-min)</div>
+                  <div className="text-[11px] text-slate-400 font-mono">Shorten duration while preserving consistency</div>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer">
+                <input
+                  type="radio"
+                  name="resched"
+                  checked={rescheduleAction === 'skip'}
+                  onChange={() => setRescheduleAction('skip')}
+                  className="text-cyan-400"
+                />
+                <div className="text-xs text-slate-200">
+                  <div className="font-bold">Skip and adjust tomorrow's plan</div>
+                  <div className="text-[11px] text-slate-400 font-mono">Non-punitive adjustment</div>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={() => setRescheduleQuest(null)}
+                className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleApplyReschedule}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-xs uppercase font-hud tracking-wider"
+              >
+                Confirm Adjustment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quest Tactical AI Guide Modal */}
+      <QuestTacticalGuideModal
+        quest={guideQuest}
+        isOpen={Boolean(guideQuest)}
+        onClose={() => setGuideQuest(null)}
+      />
+    </div>
+  );
+};

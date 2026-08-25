@@ -1,0 +1,267 @@
+import axios from 'axios';
+import {
+  User, Profile, Quest, QuestCompletionResult, Goal, Hobby,
+  ScheduleBlock, FreeTimeSlot, ProgressionOverview, Habit,
+  Workout, WorkoutLog, DailyReport, WeeklyReport,
+  Achievement, NotificationItem
+} from '../types';
+
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api';
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Attach JWT token from localStorage automatically
+apiClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem('levelup_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// API Methods
+export const api = {
+  // Auth
+  auth: {
+    login: async (email: string, password: string) => {
+      const res = await apiClient.post('/auth/login', { email, password });
+      return res.data;
+    },
+    register: async (email: string, password: string, name: string) => {
+      const res = await apiClient.post('/auth/register', { email, password, name });
+      return res.data;
+    },
+    getMe: async (): Promise<User> => {
+      const res = await apiClient.get('/auth/me');
+      return res.data;
+    },
+  },
+
+  // Users & Onboarding
+  users: {
+    getProfile: async (): Promise<Profile> => {
+      const res = await apiClient.get('/users/profile');
+      return res.data;
+    },
+    updateProfile: async (data: Partial<User>): Promise<User> => {
+      const res = await apiClient.put('/users/profile', data);
+      return res.data;
+    },
+    onboard: async (onboardingData: any): Promise<User> => {
+      const res = await apiClient.post('/users/onboard', onboardingData);
+      return res.data;
+    },
+    useRecoveryToken: async (activity_type: string) => {
+      const res = await apiClient.post(`/users/recovery-tokens/use?activity_type=${activity_type}`);
+      return res.data;
+    },
+  },
+
+  // Goals & Hobbies
+  goals: {
+    getAll: async (): Promise<Goal[]> => {
+      const res = await apiClient.get('/goals');
+      return res.data;
+    },
+    create: async (goal: Partial<Goal>): Promise<Goal> => {
+      const res = await apiClient.post('/goals', goal);
+      return res.data;
+    },
+    update: async (id: number, goal: Partial<Goal>): Promise<Goal> => {
+      const res = await apiClient.put(`/goals/${id}`, goal);
+      return res.data;
+    },
+    delete: async (id: number) => {
+      const res = await apiClient.delete(`/goals/${id}`);
+      return res.data;
+    },
+    getHobbies: async (): Promise<Hobby[]> => {
+      const res = await apiClient.get('/goals/hobbies/list');
+      return res.data;
+    },
+    addHobby: async (hobby: Partial<Hobby>): Promise<Hobby> => {
+      const res = await apiClient.post('/goals/hobbies/add', hobby);
+      return res.data;
+    },
+    updateHobby: async (id: number, hobby: Partial<Hobby>): Promise<Hobby> => {
+      const res = await apiClient.put(`/goals/hobbies/${id}`, hobby);
+      return res.data;
+    },
+    deleteHobby: async (id: number) => {
+      const res = await apiClient.delete(`/goals/hobbies/${id}`);
+      return res.data;
+    },
+  },
+
+  // Schedules
+  schedules: {
+    getAll: async (): Promise<ScheduleBlock[]> => {
+      const res = await apiClient.get('/schedules');
+      return res.data;
+    },
+    create: async (block: Partial<ScheduleBlock>): Promise<ScheduleBlock> => {
+      const res = await apiClient.post('/schedules', block);
+      return res.data;
+    },
+    update: async (id: number, block: Partial<ScheduleBlock>): Promise<ScheduleBlock> => {
+      const res = await apiClient.put(`/schedules/${id}`, block);
+      return res.data;
+    },
+    delete: async (id: number) => {
+      const res = await apiClient.delete(`/schedules/${id}`);
+      return res.data;
+    },
+    getFreeSlots: async (dayOfWeek: number = -1): Promise<FreeTimeSlot[]> => {
+      const res = await apiClient.get(`/schedules/free-slots?day_of_week=${dayOfWeek}`);
+      return res.data;
+    },
+  },
+
+  // Quests
+  quests: {
+    getQuests: async (dateStr?: string): Promise<Quest[]> => {
+      const url = dateStr ? `/quests?target_date=${dateStr}` : '/quests';
+      const res = await apiClient.get(url);
+      return res.data;
+    },
+    generate: async (dateStr?: string): Promise<Quest[]> => {
+      const url = dateStr ? `/quests/generate?target_date=${dateStr}` : '/quests/generate';
+      const res = await apiClient.post(url);
+      return res.data;
+    },
+    create: async (quest: Partial<Quest>): Promise<Quest> => {
+      const res = await apiClient.post('/quests', quest);
+      return res.data;
+    },
+    start: async (id: number): Promise<Quest> => {
+      const res = await apiClient.post(`/quests/${id}/start`);
+      return res.data;
+    },
+    complete: async (id: number): Promise<QuestCompletionResult> => {
+      const res = await apiClient.post(`/quests/${id}/complete`);
+      return res.data;
+    },
+    reschedule: async (id: number, actionData: { action: string; new_start_time?: string; new_end_time?: string; shorter_duration_minutes?: number }): Promise<Quest> => {
+      const res = await apiClient.post(`/quests/${id}/reschedule`, actionData);
+      return res.data;
+    },
+    delete: async (id: number) => {
+      const res = await apiClient.delete(`/quests/${id}`);
+      return res.data;
+    },
+  },
+
+  // Progression
+  progression: {
+    getOverview: async (): Promise<ProgressionOverview> => {
+      const res = await apiClient.get('/progression/overview');
+      return res.data;
+    },
+  },
+
+  // Habits
+  habits: {
+    getAll: async (): Promise<Habit[]> => {
+      const res = await apiClient.get('/habits');
+      return res.data;
+    },
+    create: async (habit: Partial<Habit>): Promise<Habit> => {
+      const res = await apiClient.post('/habits', habit);
+      return res.data;
+    },
+    toggleLog: async (id: number) => {
+      const res = await apiClient.post(`/habits/${id}/log`);
+      return res.data;
+    },
+    delete: async (id: number) => {
+      const res = await apiClient.delete(`/habits/${id}`);
+      return res.data;
+    },
+  },
+
+  // Workouts
+  workouts: {
+    getAll: async (): Promise<Workout[]> => {
+      const res = await apiClient.get('/workouts');
+      return res.data;
+    },
+    create: async (workout: Partial<Workout>): Promise<Workout> => {
+      const res = await apiClient.post('/workouts', workout);
+      return res.data;
+    },
+    logWorkout: async (workout_id: number, sets_reps?: any, notes?: string): Promise<WorkoutLog> => {
+      const res = await apiClient.post('/workouts/log', {
+        workout_id,
+        sets_reps_json: sets_reps,
+        notes
+      });
+      return res.data;
+    },
+    getLogs: async (): Promise<WorkoutLog[]> => {
+      const res = await apiClient.get('/workouts/logs');
+      return res.data;
+    },
+  },
+
+  // Achievements
+  achievements: {
+    getAll: async (): Promise<Achievement[]> => {
+      const res = await apiClient.get('/achievements');
+      return res.data;
+    },
+  },
+
+  // Notifications
+  notifications: {
+    getAll: async (): Promise<NotificationItem[]> => {
+      const res = await apiClient.get('/notifications');
+      return res.data;
+    },
+    markRead: async (id: number): Promise<NotificationItem> => {
+      const res = await apiClient.put(`/notifications/${id}/read`);
+      return res.data;
+    },
+    markAllRead: async () => {
+      const res = await apiClient.put('/notifications/read-all');
+      return res.data;
+    },
+  },
+
+  // AI Personal Coach & Tactical Guide
+  ai: {
+    chat: async (message: string, history: Array<{ role: string; content: string }> = []) => {
+      const res = await apiClient.post('/ai/coach', { message, history });
+      return res.data;
+    },
+    askQuestGuide: async (data: {
+      quest_id?: number;
+      quest_title: string;
+      quest_category: string;
+      quest_duration: number;
+      quest_notes?: string;
+      user_query: string;
+      history?: Array<{ role: string; content: string }>;
+    }) => {
+      const res = await apiClient.post('/ai/quest-guide', data);
+      return res.data;
+    },
+  },
+
+  // Analytics
+  analytics: {
+    getDaily: async (dateStr?: string): Promise<DailyReport> => {
+      const url = dateStr ? `/analytics/daily?target_date=${dateStr}` : '/analytics/daily';
+      const res = await apiClient.get(url);
+      return res.data;
+    },
+    getWeekly: async (): Promise<WeeklyReport> => {
+      const res = await apiClient.get('/analytics/weekly');
+      return res.data;
+    },
+  },
+};

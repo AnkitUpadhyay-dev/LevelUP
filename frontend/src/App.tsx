@@ -1,0 +1,128 @@
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { useAuthStore } from './store/authStore';
+import { Navbar } from './components/common/Navbar';
+import { Sidebar } from './components/common/Sidebar';
+import { RewardAcquiredModal } from './components/common/RewardAcquiredModal';
+
+// Pages
+import { DashboardPage } from './pages/DashboardPage';
+import { QuestsPage } from './pages/QuestsPage';
+import { QuestSessionPage } from './pages/QuestSessionPage';
+import { SchedulePage } from './pages/SchedulePage';
+import { ProgressionPage } from './pages/ProgressionPage';
+import { HabitsWorkoutsPage } from './pages/HabitsWorkoutsPage';
+import { AICoachPage } from './pages/AICoachPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { OnboardingPage } from './pages/OnboardingPage';
+import { LoginPage, RegisterPage } from './pages/AuthPages';
+
+// Verify Email Page (inline)
+const VerifyEmailPage: React.FC = () => {
+  const [status, setStatus] = React.useState<'loading' | 'success' | 'error'>('loading');
+  const [message, setMessage] = React.useState('');
+
+  React.useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (!token) { setStatus('error'); setMessage('No verification token found in the link.'); return; }
+    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/auth/verify-email/${token}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.message) { setStatus('success'); setMessage(data.message); }
+        else { setStatus('error'); setMessage(data.detail || 'Verification failed.'); }
+      })
+      .catch(() => { setStatus('error'); setMessage('Could not reach the server. Try again later.'); });
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#070B14] flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-[#0B0F19] border border-cyan-500/30 rounded-2xl p-8 text-center space-y-4">
+        <div className="text-4xl">{status === 'loading' ? '⏳' : status === 'success' ? '✅' : '❌'}</div>
+        <h2 className="text-lg font-bold text-white">
+          {status === 'loading' ? 'Verifying...' : status === 'success' ? 'Email Verified!' : 'Verification Failed'}
+        </h2>
+        <p className="text-slate-400 text-sm">{message}</p>
+        {status !== 'loading' && (
+          <a href="/login" className="inline-block mt-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-sm">
+            {status === 'success' ? 'Go to Login →' : 'Back to Login'}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Protected Layout with Navigation
+const AppLayout: React.FC = () => {
+  const { user, isAuthenticated, isLoading } = useAuthStore();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#070B14] flex items-center justify-center text-cyan-400 font-mono text-xs">
+        <div className="animate-pulse">Loading LevelUP...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user && !user.is_onboarded) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col">
+      <Navbar />
+      <div className="flex flex-1">
+        <Sidebar />
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl">
+          <Outlet />
+        </main>
+      </div>
+      <RewardAcquiredModal />
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  const { checkAuth } = useAuthStore();
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public Auth Routes */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+        {/* Onboarding / Awakening Route */}
+        <Route path="/onboarding" element={<OnboardingPage />} />
+
+        {/* Protected In-Game Routes */}
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/quests" element={<QuestsPage />} />
+          <Route path="/session" element={<QuestSessionPage />} />
+          <Route path="/schedule" element={<SchedulePage />} />
+          <Route path="/progression" element={<ProgressionPage />} />
+          <Route path="/habits-workouts" element={<HabitsWorkoutsPage />} />
+          <Route path="/coach" element={<AICoachPage />} />
+          <Route path="/analytics" element={<Navigate to="/progression" replace />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+};
+
+export default App;
