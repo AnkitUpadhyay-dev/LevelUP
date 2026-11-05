@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-10-30T14:05:34.726049+00:00",
+  "git_commit": "e9d48ce",
+  "python_version": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "experiment_config": {
+    "days": 15,
+    "seeds_count": 5,
+    "personas": [
+      "disciplined_achiever",
+      "inconsistent_student",
+      "burnout_prone_striver",
+      "casual_explorer",
+      "night_owl_specialist"
+    ]
+  },
+  "artifacts": {
+    "trajectories_csv": "research\\results\\simulation_trajectories.csv",
+    "summary_csv": "research\\results\\simulation_summary.csv",
+    "figure_png": "research\\results\\figures\\phase0_baseline_personas.png"
+  },
+  "phase3_adherence": {
+    "git_commit": "e9d48ce",
+    "n_samples": 2120,
+    "split_day": 38,
+    "best_model": "HistGradientBoosting",
+    "best_pr_auc": 0.15614019481864427,
+    "best_roc_auc": 0.6641163855561351,
+    "jitai_retention_lift": 0.33333333333333337
+  },
+  "phase4_gamification": {
+    "git_commit": "e9d48ce",
+    "total_target_cumulative_xp": 724849,
+    "max_level": 50,
+    "best_retention_curve": "exponential",
+    "worst_retention_curve": "flat",
+    "top_sobol_parameter_retention": "grind_fatigue_eta"
+  }
+}

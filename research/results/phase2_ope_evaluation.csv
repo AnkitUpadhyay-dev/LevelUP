@@ -1,0 +1,6 @@
+estimator,value_estimate,error_vs_ground_truth
+Ground Truth (Online),0.9,0.0
+Inverse Propensity Weighting (IPW),0.7041,0.1959
+Self-Normalized IPW (SNIPW),0.858,0.042
+Direct Method (DM Ridge),0.8826,0.0174
+Doubly Robust (DR),0.8786,0.0214

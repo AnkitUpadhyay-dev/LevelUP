@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Quest } from '../../types';
+import { capitalizeFirstLetter } from '../../utils/text';
 
 interface QuestTacticalGuideProps {
   quest: Quest | null;
@@ -218,9 +219,10 @@ export const QuestTacticalGuideModal: React.FC<QuestTacticalGuideProps> = ({
           >
             <input
               type="text"
+              autoCapitalize="sentences"
               placeholder="Ask any doubt regarding this quest (e.g. explain formula, form correction, debugging)..."
               value={inputQuery}
-              onChange={(e) => setInputQuery(e.target.value)}
+              onChange={(e) => setInputQuery(capitalizeFirstLetter(e.target.value))}
               className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none"
             />
             <button

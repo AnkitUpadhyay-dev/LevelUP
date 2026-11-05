@@ -17,6 +17,10 @@ from app.api.routers import (
     auth, users, goals, schedules, quests, progression, habits,
     workouts, achievements, notifications, ai_coach, analytics
 )
+from app.research.fatigue import fatigue_router
+from app.research.bandit import bandit_router
+from app.research.adherence import adherence_router
+from app.research.gamification import gamification_router
 
 
 @asynccontextmanager
@@ -57,6 +61,14 @@ app.include_router(achievements.router, prefix=settings.API_V1_STR)
 app.include_router(notifications.router, prefix=settings.API_V1_STR)
 app.include_router(ai_coach.router, prefix=settings.API_V1_STR)
 app.include_router(analytics.router, prefix=settings.API_V1_STR)
+app.include_router(fatigue_router, prefix=settings.API_V1_STR)
+app.include_router(fatigue_router, prefix="/api/v1")
+app.include_router(bandit_router, prefix=settings.API_V1_STR)
+app.include_router(bandit_router, prefix="/api/v1")
+app.include_router(adherence_router, prefix=settings.API_V1_STR)
+app.include_router(adherence_router, prefix="/api/v1")
+app.include_router(gamification_router, prefix=settings.API_V1_STR)
+app.include_router(gamification_router, prefix="/api/v1")
 
 
 @app.get("/health")

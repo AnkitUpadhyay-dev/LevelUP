@@ -8,6 +8,7 @@ import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { ScheduleBlock, Quest, FreeTimeSlot } from '../types';
 import { GlowCard } from '../components/common/GlowCard';
+import { capitalizeFirstLetter } from '../utils/text';
 
 export const SchedulePage: React.FC = () => {
   const { user } = useAuthStore();
@@ -265,9 +266,10 @@ export const SchedulePage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. GATE Lecture, Office Work, Commute"
+                  autoCapitalize="sentences"
+                  placeholder="e.g. University Lecture, Office Work, Commute"
                   value={newBlock.label}
-                  onChange={(e) => setNewBlock({ ...newBlock, label: e.target.value })}
+                  onChange={(e) => setNewBlock({ ...newBlock, label: capitalizeFirstLetter(e.target.value) })}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                 />
               </div>

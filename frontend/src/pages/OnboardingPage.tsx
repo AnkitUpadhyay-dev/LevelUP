@@ -8,6 +8,7 @@ import {
 import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { sounds } from '../utils/sound';
+import { capitalizeFirstLetter } from '../utils/text';
 
 export const OnboardingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,10 +16,11 @@ export const OnboardingPage: React.FC = () => {
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [ageError, setAgeError] = useState('');
 
   // Form State
   const [formData, setFormData] = useState({
-    name: user?.name || 'Ankit',
+    name: user?.name || 'Hunter',
     age: 21,
     height: 175,
     weight: 70,
@@ -29,14 +31,8 @@ export const OnboardingPage: React.FC = () => {
     schedules: [
       { day_of_week: -1, start_time: '09:00', end_time: '17:00', label: 'College Lectures & Commute', is_fixed: true }
     ],
-    goals: [
-      { title: 'Prepare for GATE Exam', category: 'Knowledge', priority: 5 },
-      { title: 'Build Upper Body & Core Strength', category: 'Fitness', priority: 4 },
-      { title: 'Read 20 Books This Year', category: 'Personal Development', priority: 3 }
-    ],
-    hobbies: [
-      { name: 'Guitar Practice', is_primary: true, icon: '🎸' }
-    ]
+    goals: [] as Array<{ title: string; category: string; priority: number }>,
+    hobbies: [] as Array<{ name: string; is_primary: boolean; icon: string }>
   });
 
   // Scheduling helpers
@@ -61,6 +57,17 @@ export const OnboardingPage: React.FC = () => {
   });
 
   const handleNext = () => {
+    if (step === 2) {
+      if (!formData.name.trim()) {
+        alert('Please enter your Hunter Name.');
+        return;
+      }
+      if (!formData.age || formData.age < 1 || formData.age > 120) {
+        setAgeError('Age must be strictly between 1 and 120 years.');
+        return;
+      }
+    }
+    setAgeError('');
     sounds.playStartQuest();
     setStep((prev) => prev + 1);
   };
@@ -169,22 +176,50 @@ export const OnboardingPage: React.FC = () => {
                   <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Hunter Name</label>
                   <input
                     type="text"
+                    autoCapitalize="words"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, name: capitalizeFirstLetter(e.target.value) })}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
-                    placeholder="Enter your name"
+                    placeholder="e.g. Alex Hunter"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Age</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-mono text-slate-400 uppercase">Age (1–120 Yrs)</label>
+                      <span className="text-[10px] text-cyan-400 font-mono">1-120</span>
+                    </div>
                     <input
                       type="number"
+                      min={1}
+                      max={120}
                       value={formData.age}
-                      onChange={(e) => setFormData({ ...formData, age: parseInt(e.target.value) || 20 })}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '') {
+                          setFormData({ ...formData, age: '' as any });
+                          setAgeError('Age is required (1-120).');
+                          return;
+                        }
+                        const val = parseInt(raw, 10);
+                        if (isNaN(val)) return;
+                        if (val > 120) {
+                          setFormData({ ...formData, age: 120 });
+                          setAgeError('Maximum age limit is strictly 120 years.');
+                        } else if (val < 1) {
+                          setFormData({ ...formData, age: 1 });
+                          setAgeError('Minimum age limit is strictly 1 year.');
+                        } else {
+                          setFormData({ ...formData, age: val });
+                          setAgeError('');
+                        }
+                      }}
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-400"
                     />
+                    {ageError && (
+                      <p className="text-[10px] text-rose-400 font-mono mt-1">{ageError}</p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Fitness Level</label>
@@ -294,9 +329,10 @@ export const OnboardingPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
+                    autoCapitalize="sentences"
                     placeholder="e.g. Lectures / Study Lab"
                     value={newSchedule.label}
-                    onChange={(e) => setNewSchedule({ ...newSchedule, label: e.target.value })}
+                    onChange={(e) => setNewSchedule({ ...newSchedule, label: capitalizeFirstLetter(e.target.value) })}
                     className="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white"
                   />
                   <div>
@@ -370,6 +406,29 @@ export const OnboardingPage: React.FC = () => {
               </div>
 
               {/* Goal items */}
+              {formData.goals.length === 0 && (
+                <div className="p-3 rounded-xl bg-slate-900/40 border border-dashed border-slate-800 text-center space-y-2">
+                  <p className="text-xs text-slate-500 font-mono">No goals added yet. Add custom ones below or tap a quick suggestion:</p>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {[
+                      { title: 'Core Study / Exam Prep', category: 'Knowledge', priority: 5 },
+                      { title: 'Strength & Conditioning', category: 'Fitness', priority: 4 },
+                      { title: 'Daily Reading', category: 'Personal Development', priority: 3 },
+                      { title: 'Skill / Project Work', category: 'Knowledge', priority: 4 },
+                    ].map((sugg, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, goals: [...formData.goals, sugg] })}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-cyan-950 hover:text-cyan-300 border border-slate-700/60 text-slate-300 transition-colors"
+                      >
+                        + {sugg.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
                 {formData.goals.map((g, idx) => (
                   <div
@@ -406,9 +465,10 @@ export const OnboardingPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
-                    placeholder="e.g. Master GATE Math, Run 5k"
+                    autoCapitalize="sentences"
+                    placeholder="e.g. Master algorithms, Run 5k"
                     value={newGoal.title}
-                    onChange={(e) => setNewGoal({ ...newGoal, title: e.target.value })}
+                    onChange={(e) => setNewGoal({ ...newGoal, title: capitalizeFirstLetter(e.target.value) })}
                     className="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white"
                   />
                   <select
@@ -486,7 +546,28 @@ export const OnboardingPage: React.FC = () => {
 
               <div className="flex flex-wrap justify-center gap-2 mb-2">
                 {formData.hobbies.length === 0 ? (
-                  <p className="text-xs text-slate-500 font-mono">No hobbies added yet (optional).</p>
+                  <div className="space-y-2 w-full">
+                    <p className="text-xs text-slate-500 font-mono">No hobbies selected yet. Tap to quick-add, or enter your own below:</p>
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {[
+                        { name: 'Gym / Weight Training', icon: '🏋️' },
+                        { name: 'Music / Instrument', icon: '🎵' },
+                        { name: 'Coding Projects', icon: '💻' },
+                        { name: 'Reading Books', icon: '📚' },
+                        { name: 'Art & Drawing', icon: '🎨' },
+                        { name: 'Chess / Tactics', icon: '♟️' },
+                      ].map((sugg, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, hobbies: [...formData.hobbies, { ...sugg, is_primary: formData.hobbies.length === 0 }] })}
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-purple-950 hover:text-purple-300 border border-slate-700/60 text-slate-300 transition-colors flex items-center gap-1"
+                        >
+                          <span>{sugg.icon}</span> {sugg.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ) : (
                   formData.hobbies.map((h, idx) => (
                     <span
@@ -514,9 +595,10 @@ export const OnboardingPage: React.FC = () => {
               <div className="flex gap-2 max-w-sm mx-auto">
                 <input
                   type="text"
+                  autoCapitalize="words"
                   placeholder="e.g. Guitar, Gym, Drawing, Chess"
                   value={newHobby.name}
-                  onChange={(e) => setNewHobby({ ...newHobby, name: e.target.value })}
+                  onChange={(e) => setNewHobby({ ...newHobby, name: capitalizeFirstLetter(e.target.value) })}
                   className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                 />
                 <button

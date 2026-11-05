@@ -10,6 +10,7 @@ import { useQuestStore } from '../store/questStore';
 import { Habit, Workout, WorkoutLog } from '../types';
 import { GlowCard } from '../components/common/GlowCard';
 import { sounds } from '../utils/sound';
+import { capitalizeFirstLetter } from '../utils/text';
 
 export const HabitsWorkoutsPage: React.FC = () => {
   const { user } = useAuthStore();
@@ -262,9 +263,10 @@ export const HabitsWorkoutsPage: React.FC = () => {
                 <input
                   type="text"
                   required
+                  autoCapitalize="sentences"
                   placeholder="e.g. Read 10 Pages, Cold Shower, No Sugar"
                   value={newHabit.name}
-                  onChange={(e) => setNewHabit({ ...newHabit, name: e.target.value })}
+                  onChange={(e) => setNewHabit({ ...newHabit, name: capitalizeFirstLetter(e.target.value) })}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                 />
               </div>
@@ -347,9 +349,10 @@ export const HabitsWorkoutsPage: React.FC = () => {
               <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Session Notes</label>
               <textarea
                 rows={2}
+                autoCapitalize="sentences"
                 placeholder="Reps completed, difficulty notes..."
                 value={workoutNotes}
-                onChange={(e) => setWorkoutNotes(e.target.value)}
+                onChange={(e) => setWorkoutNotes(capitalizeFirstLetter(e.target.value))}
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
               />
             </div>

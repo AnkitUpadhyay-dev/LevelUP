@@ -1,0 +1,7 @@
+policy,completion_rate_mean,completion_rate_std,max_streak_mean,retention_7d_streak_pct,final_cum_regret_mean
+LinUCB,0.902,0.048,16.6,100.0,0.674
+LinTS,0.864,0.08,16.0,93.3,1.212
+UCB1,0.889,0.051,15.4,93.3,1.054
+EpsilonGreedy,0.9,0.056,17.0,100.0,0.906
+RuleEngine,0.813,0.107,13.0,86.7,1.489
+Random,0.86,0.06,15.47,100.0,1.249

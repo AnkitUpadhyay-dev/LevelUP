@@ -9,6 +9,7 @@ import { useQuestStore } from '../store/questStore';
 import { api } from '../services/api';
 import { GlowCard } from '../components/common/GlowCard';
 import { Hobby, Goal } from '../types';
+import { capitalizeFirstLetter } from '../utils/text';
 
 const COMMON_ICONS = ['🎸', '🏋️', '📚', '💻', '🎨', '♟️', '🥋', '🏊', '✍️', '🎮', '🍳', '🔬'];
 
@@ -56,6 +57,8 @@ export const SettingsPage: React.FC = () => {
   const { soundEnabled, toggleSound } = useQuestStore();
 
   const [name, setName] = useState(user?.name || '');
+  const [age, setAge] = useState<number>(user?.age || 21);
+  const [ageError, setAgeError] = useState('');
   const [fitnessLevel, setFitnessLevel] = useState(user?.fitness_level || 'beginner');
   const [wakeTime, setWakeTime] = useState(user?.wake_time || '07:00');
   const [sleepTime, setSleepTime] = useState(user?.sleep_time || '23:00');
@@ -95,9 +98,15 @@ export const SettingsPage: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (age < 1 || age > 120) {
+      setAgeError('Age must be strictly between 1 and 120 years.');
+      return;
+    }
+    setAgeError('');
     try {
       const updated = await api.users.updateProfile({
         name,
+        age: Math.min(120, Math.max(1, age)),
         fitness_level: fitnessLevel,
         wake_time: wakeTime,
         sleep_time: sleepTime,
@@ -237,10 +246,47 @@ export const SettingsPage: React.FC = () => {
               <label className="block text-xs font-mono text-slate-400 uppercase mb-1">Hunter Call-Sign</label>
               <input
                 type="text"
+                autoCapitalize="words"
+                placeholder="e.g. Alex Hunter"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => setName(capitalizeFirstLetter(e.target.value))}
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
               />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-mono text-slate-400 uppercase">Age (1–120 Yrs)</label>
+                <span className="text-[10px] text-cyan-400 font-mono">1-120</span>
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={120}
+                value={age}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === '') {
+                    setAge('' as any);
+                    setAgeError('Age is required (1-120).');
+                    return;
+                  }
+                  const val = parseInt(raw, 10);
+                  if (isNaN(val)) return;
+                  if (val > 120) {
+                    setAge(120);
+                    setAgeError('Maximum age limit is strictly 120 years.');
+                  } else if (val < 1) {
+                    setAge(1);
+                    setAgeError('Minimum age limit is strictly 1 year.');
+                  } else {
+                    setAge(val);
+                    setAgeError('');
+                  }
+                }}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+              />
+              {ageError && <p className="text-[10px] text-rose-400 font-mono mt-1">{ageError}</p>}
             </div>
 
             <div>
@@ -331,9 +377,10 @@ export const SettingsPage: React.FC = () => {
                 <input
                   type="text"
                   required
+                  autoCapitalize="words"
                   placeholder="e.g. Guitar Solos, Gym & Lifting, Chess"
                   value={newHobbyName}
-                  onChange={(e) => setNewHobbyName(e.target.value)}
+                  onChange={(e) => setNewHobbyName(capitalizeFirstLetter(e.target.value))}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white"
                 />
               </div>

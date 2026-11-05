@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { TrendingUp, Trophy, CheckCircle, Lock, Sparkles, Flame, Loader2 } from "lucide-react";
 import {
@@ -8,6 +8,8 @@ import {
 import { api } from "../services/api";
 import { ProgressionOverview, Achievement, WeeklyReport } from "../types";
 import { GlowCard } from "../components/common/GlowCard";
+import { ReadinessChart } from "../components/research/ReadinessChart";
+import { CurveVisualizer } from "../components/research/CurveVisualizer";
 
 type Tab = "stats" | "history";
 
@@ -216,6 +218,12 @@ export const ProgressionPage: React.FC = () => {
               </div>
             </GlowCard>
           )}
+
+          {/* Adaptive Fitness-Fatigue Readiness (Research Module) */}
+          <ReadinessChart />
+
+          {/* Progression Curve Dynamics & ABM Comparison (Research Module) */}
+          <CurveVisualizer />
         </div>
       )}
 

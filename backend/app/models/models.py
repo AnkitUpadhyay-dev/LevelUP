@@ -287,3 +287,54 @@ class Notification(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
     user = relationship("User", back_populates="notifications")
+
+
+class QuestEvent(Base):
+    """
+    Research event log for quest assignments, status transitions, and behavioral telemetry.
+    Supports off-policy evaluation (OPE) via logged policy propensity and context_json.
+    All user identifiers are stored in pseudonymous hashed format.
+    """
+    __tablename__ = "quest_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id_hash = Column(String(32), index=True, nullable=False)
+    quest_id = Column(Integer, nullable=True, index=True)
+    quest_type = Column(String(50), default="daily")
+    difficulty = Column(Integer, default=1)
+    time_slot = Column(String(20), default="morning")  # morning, afternoon, evening, night
+    est_minutes = Column(Integer, default=30)
+    actual_minutes = Column(Integer, nullable=True)
+    assigned_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    status = Column(String(30), default="assigned")  # assigned, completed, skipped, expired
+    policy_name = Column(String(50), default="rule_engine")
+    propensity = Column(Float, default=1.0)
+    experiment_arm = Column(String(50), default="control")
+    context_json = Column(JSON, nullable=True)
+    model_version = Column(String(50), default="v1.0")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class FatigueLog(Base):
+    """
+    Physical and cognitive training impulse logs for fitness-fatigue modeling.
+    Captures session-RPE, duration, TRIMP components, and subjective fatigue flags.
+    """
+    __tablename__ = "fatigue_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id_hash = Column(String(32), index=True, nullable=False)
+    logged_date = Column(Date, default=date.today, nullable=False)
+    session_rpe = Column(Float, nullable=False)  # 1 to 10 Borg CR10 scale
+    duration_minutes = Column(Float, nullable=False)
+    heart_rate_avg = Column(Float, nullable=True)
+    heart_rate_max = Column(Float, nullable=True)
+    resting_hr = Column(Float, nullable=True)
+    load_score = Column(Float, nullable=False)  # session-RPE x duration or TRIMP
+    is_cognitive = Column(Boolean, default=False)  # True for non-physical study/work load
+    pain_or_illness = Column(Boolean, default=False)  # Hard safety override
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+

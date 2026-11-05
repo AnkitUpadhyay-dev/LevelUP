@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import { api } from '../services/api';
 import { sounds } from '../utils/sound';
 import { MarkdownMessage } from '../components/common/MarkdownMessage';
+import { capitalizeFirstLetter } from '../utils/text';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -165,9 +166,10 @@ export const AICoachPage: React.FC = () => {
         <div className="p-3 sm:p-4 bg-[#0F172A] border-t border-slate-800 flex items-center gap-2">
           <input
             type="text"
+            autoCapitalize="sentences"
             placeholder="Ask me anything — study plan, workout advice, schedule help..."
             value={inputMessage}
-            onChange={(e) => setInputMessage(e.target.value)}
+            onChange={(e) => setInputMessage(capitalizeFirstLetter(e.target.value))}
             onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
             className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400 font-sans"
           />

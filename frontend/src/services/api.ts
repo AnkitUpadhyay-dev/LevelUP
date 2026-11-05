@@ -264,4 +264,53 @@ export const api = {
       return res.data;
     },
   },
+
+  // Research Modules
+  research: {
+    getFatigueState: async () => {
+      const res = await apiClient.get('/research/fatigue/state');
+      return res.data;
+    },
+    logFatigue: async (data: {
+      session_rpe: number;
+      duration_minutes: number;
+      heart_rate_avg?: number;
+      heart_rate_max?: number;
+      resting_hr?: number;
+      is_cognitive?: boolean;
+      pain_or_illness?: boolean;
+      notes?: string;
+    }) => {
+      const res = await apiClient.post('/research/fatigue/log', data);
+      return res.data;
+    },
+    selectBanditQuest: async (data: {
+      target_hour?: number;
+      target_dow?: number;
+      readiness_tsb?: number;
+      pain_or_illness?: boolean;
+      consecutive_skips?: number;
+    }) => {
+      const res = await apiClient.post('/research/bandit/select', data);
+      return res.data;
+    },
+    banditFeedback: async (data: {
+      quest_id: number;
+      arm_id: number;
+      completed: boolean;
+      context?: number[];
+      shaped_reward?: boolean;
+    }) => {
+      const res = await apiClient.post('/research/bandit/feedback', data);
+      return res.data;
+    },
+    getProgressionCurves: async () => {
+      const res = await apiClient.get('/research/gamification/curves');
+      return res.data;
+    },
+    getAdherenceRisk: async () => {
+      const res = await apiClient.get('/research/adherence/risk');
+      return res.data;
+    },
+  },
 };

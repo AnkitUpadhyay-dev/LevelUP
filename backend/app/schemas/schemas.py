@@ -29,7 +29,7 @@ class RegisterRequest(BaseModel):
 class UserBase(BaseModel):
     name: str
     email: str
-    age: Optional[int] = None
+    age: Optional[int] = Field(None, ge=1, le=120, description="Age in years strictly between 1 and 120")
     height: Optional[float] = None
     weight: Optional[float] = None
     gender: Optional[str] = None
@@ -47,7 +47,7 @@ class UserCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     name: Optional[str] = None
-    age: Optional[int] = None
+    age: Optional[int] = Field(None, ge=1, le=120, description="Age in years strictly between 1 and 120")
     height: Optional[float] = None
     weight: Optional[float] = None
     gender: Optional[str] = None
@@ -114,7 +114,7 @@ class HobbyInput(BaseModel):
 
 class OnboardingRequest(BaseModel):
     name: str
-    age: Optional[int] = None
+    age: Optional[int] = Field(None, ge=1, le=120, description="Age in years strictly between 1 and 120")
     height: Optional[float] = None
     weight: Optional[float] = None
     gender: Optional[str] = None

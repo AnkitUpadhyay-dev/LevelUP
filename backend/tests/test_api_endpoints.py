@@ -21,11 +21,11 @@ async def test_full_system_flow():
 
         # 2. Register
         import uuid
-        test_email = f"ankit.hunter.{uuid.uuid4().hex[:8]}@levelupsystem.io"
+        test_email = f"alex.hunter.{uuid.uuid4().hex[:8]}@example.com"
         reg_payload = {
             "email": test_email,
             "password": "Password123!",
-            "name": "Ankit"
+            "name": "Alex Hunter"
         }
         res = await client.post("/api/auth/register", json=reg_payload)
         assert res.status_code == 200
@@ -34,9 +34,29 @@ async def test_full_system_flow():
         token = data["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        # 3. Complete Onboarding
+        # 3. Test Invalid Age Bounds (< 1 and > 120)
+        invalid_young = {
+            "name": "Alex Hunter",
+            "age": 0,
+            "height": 175.0,
+            "weight": 70.0,
+            "fitness_level": "beginner",
+            "wake_time": "07:00",
+            "sleep_time": "23:00",
+            "schedules": [],
+            "goals": [],
+            "hobbies": []
+        }
+        res_young = await client.post("/api/users/onboard", json=invalid_young, headers=headers)
+        assert res_young.status_code in (400, 422)
+
+        invalid_old = dict(invalid_young, age=121)
+        res_old = await client.post("/api/users/onboard", json=invalid_old, headers=headers)
+        assert res_old.status_code in (400, 422)
+
+        # 4. Complete Valid Onboarding
         onboard_payload = {
-            "name": "Ankit",
+            "name": "Alex Hunter",
             "age": 21,
             "height": 175.0,
             "weight": 70.0,

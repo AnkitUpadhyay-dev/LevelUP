@@ -33,6 +33,12 @@ async def update_user(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    if update_data.age is not None and (update_data.age < 1 or update_data.age > 120):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Age must be strictly between 1 and 120 years."
+        )
+
     for key, value in update_data.model_dump(exclude_unset=True).items():
         setattr(current_user, key, value)
     
@@ -55,6 +61,12 @@ async def onboard_user(
     Stores basic info, fixed schedule blocks, goals with priorities, hobbies,
     and generates the first tentative daily quest plan.
     """
+    if req.age is not None and (req.age < 1 or req.age > 120):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Age must be strictly between 1 and 120 years."
+        )
+
     current_user.name = req.name
     current_user.age = req.age
     current_user.height = req.height

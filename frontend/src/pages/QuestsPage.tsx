@@ -12,6 +12,7 @@ import { Quest } from '../types';
 import { GlowCard } from '../components/common/GlowCard';
 import { sounds } from '../utils/sound';
 import { QuestTacticalGuideModal } from '../components/common/QuestTacticalGuideModal';
+import { capitalizeFirstLetter } from '../utils/text';
 
 export const QuestsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -317,9 +318,10 @@ export const QuestsPage: React.FC = () => {
                 <input
                   type="text"
                   required
+                  autoCapitalize="sentences"
                   placeholder="e.g. Master Binary Search Trees"
                   value={newQuest.title}
-                  onChange={(e) => setNewQuest({ ...newQuest, title: e.target.value })}
+                  onChange={(e) => setNewQuest({ ...newQuest, title: capitalizeFirstLetter(e.target.value) })}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                 />
               </div>

@@ -14,6 +14,7 @@ from app.schemas.schemas import (
 )
 from app.services.scheduling_engine import generate_daily_quests_for_user
 from app.services.progression_engine import add_xp_and_attributes, update_activity_streak
+from app.research.events.service import log_quest_assignment, log_quest_outcome
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
 
@@ -110,6 +111,14 @@ async def create_custom_quest(
             points=r.points
         ))
 
+    await log_quest_assignment(
+        user_id=current_user.id,
+        quest=quest,
+        policy_name="custom_user",
+        propensity=1.0,
+        db=db
+    )
+
     await db.commit()
 
     res = await db.execute(
@@ -192,6 +201,14 @@ async def complete_quest(
         "workout" if "fit" in quest.category.lower() else "overall"
     )
     streak_info = await update_activity_streak(current_user.id, streak_act, db)
+
+    await log_quest_outcome(
+        user_id=current_user.id,
+        quest_id=quest.id,
+        status="completed",
+        actual_minutes=quest.duration_minutes,
+        db=db
+    )
 
     await db.commit()
 

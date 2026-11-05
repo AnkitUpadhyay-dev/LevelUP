@@ -21,7 +21,7 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
     if not re.match(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$', email_clean):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="That doesn't look like a valid email address (e.g. ankit@gmail.com)."
+            detail="That doesn't look like a valid email address (e.g. hunter@example.com)."
         )
 
     # Check existing user
