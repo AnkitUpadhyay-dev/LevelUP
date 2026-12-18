@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -22,6 +22,8 @@ router = APIRouter(prefix="/quests", tags=["Quests"])
 @router.get("", response_model=List[QuestResponse])
 async def get_quests(
     target_date: Optional[date] = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -31,11 +33,13 @@ async def get_quests(
         .options(selectinload(Quest.attribute_rewards))
         .where(Quest.user_id == current_user.id, Quest.scheduled_date == t_date)
         .order_by(Quest.scheduled_start.asc(), Quest.id.asc())
+        .offset(offset)
+        .limit(limit)
     )
     quests = res.scalars().all()
 
-    # If no quests exist for today, automatically generate them
-    if not quests and t_date == date.today():
+    # If no quests exist for today (on first page), automatically generate them
+    if not quests and offset == 0 and t_date == date.today():
         quests = await generate_daily_quests_for_user(current_user.id, t_date, db)
         # re-query with options
         res2 = await db.execute(
@@ -43,6 +47,8 @@ async def get_quests(
             .options(selectinload(Quest.attribute_rewards))
             .where(Quest.user_id == current_user.id, Quest.scheduled_date == t_date)
             .order_by(Quest.scheduled_start.asc())
+            .offset(offset)
+            .limit(limit)
         )
         quests = res2.scalars().all()
 

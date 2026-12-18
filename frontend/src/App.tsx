@@ -1,9 +1,12 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, Link } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
+import { useNetworkStore } from './store/networkStore';
+import { api } from './services/api';
 import { Navbar } from './components/common/Navbar';
 import { Sidebar } from './components/common/Sidebar';
 import { RewardAcquiredModal } from './components/common/RewardAcquiredModal';
+import { NetworkStatusBanner } from './components/common/NetworkStatusBanner';
 
 // Pages
 import { DashboardPage } from './pages/DashboardPage';
@@ -17,6 +20,7 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 
 // Verify Email Page (inline)
 const VerifyEmailPage: React.FC = () => {
@@ -26,13 +30,15 @@ const VerifyEmailPage: React.FC = () => {
   React.useEffect(() => {
     const token = new URLSearchParams(window.location.search).get('token');
     if (!token) { setStatus('error'); setMessage('No verification token found in the link.'); return; }
-    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/auth/verify-email/${token}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data.message) { setStatus('success'); setMessage(data.message); }
-        else { setStatus('error'); setMessage(data.detail || 'Verification failed.'); }
+    api.auth.verifyEmail(token)
+      .then((data) => {
+        if (data?.message) { setStatus('success'); setMessage(data.message); }
+        else { setStatus('error'); setMessage(data?.detail || 'Verification failed.'); }
       })
-      .catch(() => { setStatus('error'); setMessage('Could not reach the server. Try again later.'); });
+      .catch((err) => {
+        setStatus('error');
+        setMessage(err?.response?.data?.detail || 'Could not reach the server. Try again later.');
+      });
   }, []);
 
   return (
@@ -44,9 +50,9 @@ const VerifyEmailPage: React.FC = () => {
         </h2>
         <p className="text-slate-400 text-sm">{message}</p>
         {status !== 'loading' && (
-          <a href="/login" className="inline-block mt-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-sm">
+          <Link to="/login" className="inline-block mt-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-sm">
             {status === 'success' ? 'Go to Login →' : 'Back to Login'}
-          </a>
+          </Link>
         )}
       </div>
     </div>
@@ -56,11 +62,26 @@ const VerifyEmailPage: React.FC = () => {
 // Protected Layout with Navigation
 const AppLayout: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuthStore();
+  const [slowWait, setSlowWait] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isLoading) {
+      setSlowWait(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowWait(true), 4000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#070B14] flex items-center justify-center text-cyan-400 font-mono text-xs">
+      <div className="min-h-screen bg-[#070B14] flex flex-col items-center justify-center text-cyan-400 font-mono text-xs gap-2 p-4 text-center">
         <div className="animate-pulse">Loading LevelUP...</div>
+        {slowWait && (
+          <p className="text-slate-400 text-[11px] max-w-xs">
+            Waking up cloud server... Free-tier cold starts can take up to 60 seconds.
+          </p>
+        )}
       </div>
     );
   }
@@ -89,18 +110,26 @@ const AppLayout: React.FC = () => {
 
 export const App: React.FC = () => {
   const { checkAuth } = useAuthStore();
+  const { setUpdateInfo } = useNetworkStore();
 
   useEffect(() => {
     checkAuth();
+    api.app.checkVersion()
+      .then((info) => {
+        if (info) setUpdateInfo(info);
+      })
+      .catch(() => {});
   }, []);
 
   return (
     <BrowserRouter>
+      <NetworkStatusBanner />
       <Routes>
-        {/* Public Auth Routes */}
+        {/* Public Auth & Legal Routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
         {/* Onboarding / Awakening Route */}
         <Route path="/onboarding" element={<OnboardingPage />} />

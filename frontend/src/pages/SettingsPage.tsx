@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Settings, User, Shield, Download, CheckCircle2, Clock,
   Plus, Trash2, Edit2, Sparkles, BookOpen, Wind, Feather, Droplets,
-  Heart, X
+  Heart, X, AlertTriangle
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useQuestStore } from '../store/questStore';
@@ -53,8 +54,13 @@ const OPTIONAL_ROUTINES = [
 ];
 
 export const SettingsPage: React.FC = () => {
-  const { user, setUser } = useAuthStore();
+  const { user, setUser, deleteAccount } = useAuthStore();
   const { soundEnabled, toggleSound } = useQuestStore();
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const [name, setName] = useState(user?.name || '');
   const [age, setAge] = useState<number>(user?.age || 21);
@@ -572,21 +578,96 @@ export const SettingsPage: React.FC = () => {
         </div>
       </GlowCard>
 
-      {/* Data Export (GDPR) */}
+      {/* Data Export & Account Deletion (Play Store / GDPR Compliance) */}
       <GlowCard glowColor="none">
         <h2 className="text-base font-bold font-hud uppercase tracking-wider text-white mb-2 flex items-center gap-2">
-          <Download className="w-4 h-4 text-slate-400" /> Data Ownership & Export
+          <Download className="w-4 h-4 text-slate-400" /> Data Ownership, Privacy & Account Deletion
         </h2>
         <p className="text-xs text-slate-400 mb-4">
-          Export your entire leveling history, attribute snapshots, and completed quest logs as a clean JSON document.
+          Export your leveling history as JSON, review our Privacy Policy, or permanently delete your account and all data.
         </p>
-        <button
-          onClick={handleExportData}
-          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-cyan-300 transition-colors flex items-center gap-2"
-        >
-          <Download className="w-3.5 h-3.5" /> Export Hunter Data (JSON)
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={handleExportData}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-cyan-300 transition-colors flex items-center gap-2"
+          >
+            <Download className="w-3.5 h-3.5" /> Export Hunter Data (JSON)
+          </button>
+          <Link
+            to="/privacy-policy"
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition-colors"
+          >
+            Privacy Policy
+          </Link>
+          <button
+            type="button"
+            onClick={() => { setShowDeleteModal(true); setDeleteError(''); setDeletePassword(''); }}
+            className="px-4 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-xs font-mono text-rose-300 transition-colors flex items-center gap-2"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Delete Account & All Data
+          </button>
+        </div>
       </GlowCard>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="max-w-md w-full bg-[#0B0F19] border border-rose-500/40 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2 text-rose-400">
+              <AlertTriangle className="w-5 h-5" />
+              <h3 className="text-base font-bold font-hud uppercase">Permanently Delete Account</h3>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              This action is irreversible. Your profile, quests, XP, streaks, habits, workouts, and logs will be permanently erased. Enter your password to confirm.
+            </p>
+            {deleteError && (
+              <div className="p-2.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs font-mono">
+                {deleteError}
+              </div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!deletePassword) return;
+                setDeleting(true);
+                setDeleteError('');
+                try {
+                  await deleteAccount(deletePassword);
+                } catch (err: any) {
+                  setDeleteError(err?.response?.data?.detail || 'Failed to delete account.');
+                  setDeleting(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="password"
+                required
+                placeholder="Confirm your password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-rose-500"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={deleting}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deleting}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-mono font-bold text-white disabled:opacity-50"
+                >
+                  {deleting ? 'Deleting...' : 'Delete Forever'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

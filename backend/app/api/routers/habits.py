@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -16,16 +16,19 @@ router = APIRouter(prefix="/habits", tags=["Habits"])
 
 @router.get("", response_model=List[HabitResponse])
 async def get_habits(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     res = await db.execute(
         select(Habit).options(selectinload(Habit.logs)).where(Habit.user_id == current_user.id)
+        .order_by(Habit.id.asc()).offset(offset).limit(limit)
     )
     habits = res.scalars().all()
 
-    # If user has 0 habits, add defaults
-    if not habits:
+    # If user has 0 habits on first page, add defaults
+    if not habits and offset == 0:
         defaults = [
             {"name": "Morning Hydration & Sunlight", "frequency": "daily", "icon": "☀️", "category": "Health"},
             {"name": "Read 10 Pages", "frequency": "daily", "icon": "📚", "category": "Knowledge"},

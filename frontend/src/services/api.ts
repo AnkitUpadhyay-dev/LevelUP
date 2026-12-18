@@ -1,19 +1,50 @@
-import axios from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import {
   User, Profile, Quest, QuestCompletionResult, Goal, Hobby,
   ScheduleBlock, FreeTimeSlot, ProgressionOverview, Habit,
   Workout, WorkoutLog, DailyReport, WeeklyReport,
   Achievement, NotificationItem
 } from '../types';
+import { useNetworkStore } from '../store/networkStore';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api';
+export const APP_VERSION = '1.0.0';
+
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 65000, // 65s timeout accommodates Render free-tier cold starts (~50-60s)
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+// Track slow requests (>3.5s) to notify user when Render backend is waking from spin-down
+let slowRequestCount = 0;
+const requestTimers = new WeakMap<object, ReturnType<typeof setTimeout>>();
+
+function startSlowTimer(config: InternalAxiosRequestConfig) {
+  const timer = setTimeout(() => {
+    slowRequestCount += 1;
+    useNetworkStore.getState().setServerWaking(true);
+  }, 3500);
+  requestTimers.set(config, timer);
+}
+
+function clearSlowTimer(config?: InternalAxiosRequestConfig) {
+  if (!config) return;
+  const timer = requestTimers.get(config);
+  if (timer) {
+    clearTimeout(timer);
+    requestTimers.delete(config);
+  }
+  if (slowRequestCount > 0) {
+    slowRequestCount = Math.max(0, slowRequestCount - 1);
+    if (slowRequestCount === 0) {
+      useNetworkStore.getState().setServerWaking(false);
+    }
+  }
+}
 
 // Attach JWT token from localStorage automatically
 apiClient.interceptors.request.use((config) => {
@@ -21,11 +52,102 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  startSlowTimer(config);
   return config;
 });
 
+// Shared refresh promise prevents race conditions across concurrent 401 responses
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = localStorage.getItem('levelup_refresh_token');
+  if (!refreshToken) return null;
+
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post(
+        `${API_BASE_URL}/auth/refresh`,
+        { refresh_token: refreshToken },
+        { timeout: 65000, headers: { 'Content-Type': 'application/json' } }
+      )
+      .then((res) => {
+        const { access_token, refresh_token: nextRefresh } = res.data;
+        if (access_token) {
+          localStorage.setItem('levelup_token', access_token);
+        }
+        if (nextRefresh) {
+          localStorage.setItem('levelup_refresh_token', nextRefresh);
+        }
+        return access_token || null;
+      })
+      .catch(() => {
+        localStorage.removeItem('levelup_token');
+        localStorage.removeItem('levelup_refresh_token');
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+interface RetryableConfig extends InternalAxiosRequestConfig {
+  _retryCount?: number;
+  _authRetried?: boolean;
+}
+
+apiClient.interceptors.response.use(
+  (response) => {
+    clearSlowTimer(response.config);
+    return response;
+  },
+  async (error: AxiosError) => {
+    const config = error.config as RetryableConfig | undefined;
+    clearSlowTimer(config);
+
+    if (!config) return Promise.reject(error);
+
+    const status = error.response?.status;
+    const url = config.url || '';
+
+    // 1. Automatic 401 token refresh (skip on auth endpoints themselves)
+    const isAuthRoute = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh');
+    if (status === 401 && !config._authRetried && !isAuthRoute) {
+      config._authRetried = true;
+      const newAccessToken = await refreshAccessToken();
+      if (newAccessToken) {
+        config.headers.Authorization = `Bearer ${newAccessToken}`;
+        return apiClient(config);
+      }
+    }
+
+    // 2. Retry transient network / cold-start gateway errors (GET only, up to 2 retries with backoff)
+    const method = (config.method || 'get').toLowerCase();
+    const isTransient = !error.response || status === 502 || status === 503 || status === 504 || error.code === 'ECONNABORTED';
+    const retryCount = config._retryCount || 0;
+    if (method === 'get' && isTransient && retryCount < 2 && navigator.onLine !== false) {
+      config._retryCount = retryCount + 1;
+      const delayMs = 1500 * Math.pow(2, retryCount);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return apiClient(config);
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 // API Methods
 export const api = {
+  // App metadata
+  app: {
+    checkVersion: async () => {
+      const res = await apiClient.get(`/app/version?client_version=${encodeURIComponent(APP_VERSION)}`);
+      return res.data;
+    },
+  },
+
   // Auth
   auth: {
     login: async (email: string, password: string) => {
@@ -34,6 +156,18 @@ export const api = {
     },
     register: async (email: string, password: string, name: string) => {
       const res = await apiClient.post('/auth/register', { email, password, name });
+      return res.data;
+    },
+    verifyEmail: async (token: string) => {
+      const res = await apiClient.get(`/auth/verify-email/${encodeURIComponent(token)}`);
+      return res.data;
+    },
+    logout: async (refreshToken?: string | null) => {
+      const res = await apiClient.post('/auth/logout', { refresh_token: refreshToken || null });
+      return res.data;
+    },
+    deleteAccount: async (password: string) => {
+      const res = await apiClient.delete('/auth/account', { data: { password } });
       return res.data;
     },
     getMe: async (): Promise<User> => {
@@ -228,6 +362,10 @@ export const api = {
     },
     markAllRead: async () => {
       const res = await apiClient.put('/notifications/read-all');
+      return res.data;
+    },
+    registerDeviceToken: async (token: string, platform: 'android' | 'ios' | 'web' = 'android') => {
+      const res = await apiClient.post('/notifications/device-token', { token, platform });
       return res.data;
     },
   },

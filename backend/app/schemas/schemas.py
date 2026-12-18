@@ -7,8 +7,27 @@ from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
+    expires_in: Optional[int] = None
     user: "UserResponse"
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: Optional[str] = None
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str
+
+
+class DeviceTokenRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=512)
+    platform: str = Field("android", pattern="^(android|ios|web)$")
 
 
 class TokenPayload(BaseModel):

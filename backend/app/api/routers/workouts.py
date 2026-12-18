@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -16,14 +16,19 @@ router = APIRouter(prefix="/workouts", tags=["Workouts"])
 
 @router.get("", response_model=List[WorkoutResponse])
 async def get_workouts(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    res = await db.execute(select(Workout).where(Workout.user_id == current_user.id))
+    res = await db.execute(
+        select(Workout).where(Workout.user_id == current_user.id)
+        .order_by(Workout.id.asc()).offset(offset).limit(limit)
+    )
     workouts = res.scalars().all()
 
-    # Prepopulate default workouts if none
-    if not workouts:
+    # Prepopulate default workouts if none on first page
+    if not workouts and offset == 0:
         defaults = [
             {
                 "title": "⚔️ Upper Body Calisthenics Routine",
@@ -127,11 +132,13 @@ async def log_workout(
 
 @router.get("/logs", response_model=List[WorkoutLogResponse])
 async def get_workout_logs(
+    limit: int = Query(20, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     res = await db.execute(
         select(WorkoutLog).where(WorkoutLog.user_id == current_user.id)
-        .order_by(WorkoutLog.completed_at.desc()).limit(20)
+        .order_by(WorkoutLog.completed_at.desc()).offset(offset).limit(limit)
     )
     return [WorkoutLogResponse.model_validate(log) for log in res.scalars().all()]

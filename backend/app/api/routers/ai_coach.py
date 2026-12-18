@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit_ai
 from app.core.security import get_current_user
 from app.models.models import User
 from app.schemas.schemas import (
@@ -16,7 +17,7 @@ from app.services.ai_coach_service import (
 router = APIRouter(prefix="/ai", tags=["AI Coach"])
 
 
-@router.post("/coach", response_model=AICoachChatResponse)
+@router.post("/coach", response_model=AICoachChatResponse, dependencies=[Depends(rate_limit_ai)])
 async def chat_with_coach(
     req: AICoachChatRequest,
     current_user: User = Depends(get_current_user),
@@ -36,7 +37,7 @@ async def chat_with_coach(
     )
 
 
-@router.post("/quest-guide", response_model=QuestGuideResponse)
+@router.post("/quest-guide", response_model=QuestGuideResponse, dependencies=[Depends(rate_limit_ai)])
 async def quest_tactical_guide(
     req: QuestGuideRequest,
     current_user: User = Depends(get_current_user),

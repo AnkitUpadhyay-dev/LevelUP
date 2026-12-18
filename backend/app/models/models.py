@@ -1,6 +1,6 @@
 from datetime import datetime, date, timezone
 from sqlalchemy import (
-    Column, Integer, String, Float, Boolean, DateTime, Date, ForeignKey, Text, JSON
+    Column, Integer, String, Float, Boolean, DateTime, Date, ForeignKey, Text, JSON, Index
 )
 from sqlalchemy.orm import relationship
 from app.core.database import Base
@@ -45,6 +45,8 @@ class User(Base):
     workout_logs = relationship("WorkoutLog", back_populates="user", cascade="all, delete-orphan")
     user_achievements = relationship("UserAchievement", back_populates="user", cascade="all, delete-orphan")
     notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
+    refresh_tokens = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")
+    device_tokens = relationship("DeviceToken", back_populates="user", cascade="all, delete-orphan")
 
 
 class Profile(Base):
@@ -336,5 +338,40 @@ class FatigueLog(Base):
     pain_or_illness = Column(Boolean, default=False)  # Hard safety override
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class RefreshToken(Base):
+    """Server-side stored refresh tokens supporting rotation and explicit revocation on logout."""
+    __tablename__ = "refresh_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, index=True, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    user = relationship("User", back_populates="refresh_tokens")
+
+
+class DeviceToken(Base):
+    """Push notification device tokens (Firebase Cloud Messaging for Android / APNs for iOS)."""
+    __tablename__ = "device_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = Column(String(512), unique=True, index=True, nullable=False)
+    platform = Column(String(20), default="android", nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("User", back_populates="device_tokens")
+
+
+# Composite performance indexes on high-frequency filter columns
+Index("ix_quests_user_date", Quest.user_id, Quest.scheduled_date)
+Index("ix_quests_user_status", Quest.user_id, Quest.status)
+Index("ix_habit_logs_habit_date", HabitLog.habit_id, HabitLog.logged_date)
+Index("ix_notifications_user_read", Notification.user_id, Notification.is_read)
+
 
 

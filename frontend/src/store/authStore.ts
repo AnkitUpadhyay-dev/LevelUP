@@ -7,6 +7,7 @@ export interface SavedAccount {
   email: string;
   name: string;
   token: string;
+  refreshToken?: string;
   avatar_url?: string;
   level?: number;
   rank?: string;
@@ -32,14 +33,16 @@ const persistSavedAccounts = (accounts: SavedAccount[]) => {
   }
 };
 
-const upsertAccount = (user: User, token: string) => {
+const upsertAccount = (user: User, token: string, refreshToken?: string) => {
   const accounts = getSavedAccounts();
   const existingIdx = accounts.findIndex((a) => a.email.toLowerCase() === user.email.toLowerCase());
+  const existingRefresh = existingIdx >= 0 ? accounts[existingIdx].refreshToken : undefined;
   const entry: SavedAccount = {
     id: user.id,
     email: user.email,
     name: user.name,
     token,
+    refreshToken: refreshToken ?? existingRefresh,
     avatar_url: user.profile?.avatar_url,
     level: user.profile?.level || 1,
     rank: user.profile?.rank || 'E',
@@ -65,6 +68,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => void;
+  deleteAccount: (password: string) => Promise<void>;
   switchAccount: (email: string) => Promise<void>;
   removeSavedAccount: (email: string) => void;
   checkAuth: () => Promise<void>;
@@ -84,7 +88,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const data = await api.auth.login(email, password);
       localStorage.setItem('levelup_token', data.access_token);
-      const updatedAccounts = upsertAccount(data.user, data.access_token);
+      if (data.refresh_token) {
+        localStorage.setItem('levelup_refresh_token', data.refresh_token);
+      }
+      const updatedAccounts = upsertAccount(data.user, data.access_token, data.refresh_token);
       set({
         user: data.user,
         token: data.access_token,
@@ -103,7 +110,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const data = await api.auth.register(email, password, name);
       localStorage.setItem('levelup_token', data.access_token);
-      const updatedAccounts = upsertAccount(data.user, data.access_token);
+      if (data.refresh_token) {
+        localStorage.setItem('levelup_refresh_token', data.refresh_token);
+      }
+      const updatedAccounts = upsertAccount(data.user, data.access_token, data.refresh_token);
       set({
         user: data.user,
         token: data.access_token,
@@ -118,7 +128,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    const refreshToken = localStorage.getItem('levelup_refresh_token');
+    if (localStorage.getItem('levelup_token')) {
+      api.auth.logout(refreshToken).catch(() => {});
+    }
     localStorage.removeItem('levelup_token');
+    localStorage.removeItem('levelup_refresh_token');
+    set({ user: null, token: null, isAuthenticated: false, isLoading: false });
+  },
+
+  deleteAccount: async (password: string) => {
+    const currentEmail = get().user?.email;
+    await api.auth.deleteAccount(password);
+    if (currentEmail) {
+      const filtered = getSavedAccounts().filter((a) => a.email.toLowerCase() !== currentEmail.toLowerCase());
+      persistSavedAccounts(filtered);
+      set({ savedAccounts: filtered });
+    }
+    localStorage.removeItem('levelup_token');
+    localStorage.removeItem('levelup_refresh_token');
     set({ user: null, token: null, isAuthenticated: false, isLoading: false });
   },
 
@@ -129,12 +157,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({ isLoading: true });
     localStorage.setItem('levelup_token', target.token);
+    if (target.refreshToken) {
+      localStorage.setItem('levelup_refresh_token', target.refreshToken);
+    }
     try {
       const user = await api.auth.getMe();
-      const updated = upsertAccount(user, target.token);
+      const latestToken = localStorage.getItem('levelup_token') || target.token;
+      const latestRefresh = localStorage.getItem('levelup_refresh_token') || target.refreshToken;
+      const updated = upsertAccount(user, latestToken, latestRefresh);
       set({
         user,
-        token: target.token,
+        token: latestToken,
         savedAccounts: updated,
         isAuthenticated: true,
         isLoading: false,
@@ -142,6 +175,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (err) {
       // Token expired or invalid, remove token and let user enter password
       localStorage.removeItem('levelup_token');
+      localStorage.removeItem('levelup_refresh_token');
       set({
         user: null,
         token: null,

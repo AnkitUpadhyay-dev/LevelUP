@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -16,11 +16,13 @@ router = APIRouter(prefix="/goals", tags=["Goals"])
 
 @router.get("", response_model=List[GoalResponse])
 async def get_goals(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     res = await db.execute(
-        select(Goal).where(Goal.user_id == current_user.id).order_by(Goal.priority.desc())
+        select(Goal).where(Goal.user_id == current_user.id).order_by(Goal.priority.desc()).offset(offset).limit(limit)
     )
     return [GoalResponse.model_validate(g) for g in res.scalars().all()]
 
