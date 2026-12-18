@@ -1,6 +1,8 @@
+# Production Runtime Dependencies (Render 512MB-friendly)
 fastapi>=0.110.0
 uvicorn[standard]>=0.28.0
-sqlalchemy>=2.0.28
+sqlalchemy[asyncio]>=2.0.28
+greenlet>=3.1.0
 aiosqlite>=0.20.0
 asyncpg>=0.29.0
 psycopg2-binary>=2.9.9
@@ -13,18 +15,4 @@ bcrypt>=4.0.1,<4.1.0
 python-multipart>=0.0.9
 httpx>=0.27.0
 google-genai>=0.8.0
-pytest>=8.0.0
-pytest-asyncio>=0.23.5
-
-# Research & Scientific Libraries (Phases 0-5)
 numpy>=1.26.0
-scipy>=1.12.0
-scikit-learn>=1.4.0
-pandas>=2.2.0
-matplotlib>=3.8.0
-seaborn>=0.13.0
-mabwiser>=2.7.0
-mesa>=3.0.0
-lifelines>=0.29.0
-SALib>=1.4.0
-lightgbm>=4.3.0

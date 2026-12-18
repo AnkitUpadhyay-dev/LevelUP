@@ -30,7 +30,7 @@ services:
       - key: BACKEND_CORS_ORIGINS
         value: '["https://localhost","capacitor://localhost"]'
       - key: PYTHON_VERSION
-        value: 3.11.9
+        value: 3.12.8
 
 # Note: Render free Postgres expires 30 days after creation with no backups.
 # For long-term production, point DATABASE_URL to Neon, Supabase, or a paid Render Postgres plan.

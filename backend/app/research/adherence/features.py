@@ -5,10 +5,14 @@ Strictly Temporal Feature Generation (No Data Leakage):
 Every feature row predicting Day t+1 is constructed strictly as of the end of Day t.
 Under no circumstances are Day t+1 outcomes, completions, or durations included in features.
 """
+from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional, Tuple, TYPE_CHECKING
 import numpy as np
-import pandas as pd
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 FEATURE_COLUMNS = [
@@ -60,6 +64,7 @@ def build_daily_records_from_events(events: List[Dict[str, Any]]) -> List[DailyU
     """
     Aggregates granular quest event dicts into structured daily user records.
     """
+    import pandas as pd
     df = pd.DataFrame(events)
     if df.empty:
         return []
@@ -121,6 +126,7 @@ def extract_adherence_features(
     - Future Day t+1 statistics are strictly isolated in targets: y_miss and y_break.
     """
     if not records:
+        import pandas as pd
         return pd.DataFrame()
 
     # Organize records by user
@@ -269,6 +275,7 @@ def extract_adherence_features(
             }
             rows.append(row)
 
+    import pandas as pd
     return pd.DataFrame(rows)
 
 

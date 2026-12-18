@@ -13,9 +13,13 @@ All curves are strictly normalized so that the total cumulative XP required
 to reach Level 50 is bitwise identical across all 5 architectures.
 This isolates the psychological pacing / difficulty distribution from total grinding length.
 """
-from typing import Dict, Any, List, Tuple
+from __future__ import annotations
+
+from typing import Dict, Any, List, Tuple, TYPE_CHECKING
 import numpy as np
-import pandas as pd
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 MAX_LEVEL = 50
@@ -134,6 +138,7 @@ class NormalizedCurveFamily:
 
     def to_dataframe(self) -> pd.DataFrame:
         """Exports all curves into a tidy comparison DataFrame."""
+        import pandas as pd
         rows = []
         for L in range(1, self.max_level + 1):
             row = {"level": L}

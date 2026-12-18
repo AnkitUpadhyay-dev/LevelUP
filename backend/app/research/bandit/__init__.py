@@ -11,8 +11,15 @@ from app.research.bandit.algorithms import (
     LinUCBPolicy,
     LinTSPolicy,
 )
-from app.research.bandit.ope import OffPolicyEvaluator
 from app.research.bandit.router import router as bandit_router
+
+
+def __getattr__(name: str):
+    if name == "OffPolicyEvaluator":
+        from app.research.bandit.ope import OffPolicyEvaluator
+        return OffPolicyEvaluator
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "ARMS",
