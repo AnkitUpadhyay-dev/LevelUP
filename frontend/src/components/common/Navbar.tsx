@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Shield, Volume2, VolumeX, Bell, User, LogOut, ChevronDown,
-  Sparkles, CheckCircle2, Flame, Award, QrCode
+  Sparkles, Award, QrCode, Menu
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useQuestStore } from '../../store/questStore';
 import { api } from '../../services/api';
 import { NotificationItem } from '../../types';
 import { InstallAppModal } from './InstallAppModal';
+import { MobileDrawer } from './MobileNav';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuthStore();
@@ -18,6 +19,7 @@ export const Navbar: React.FC = () => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showMobileDrawer, setShowMobileDrawer] = useState(false);
   const [showInstallQR, setShowInstallQR] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
@@ -79,27 +81,52 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0B0F19]/90 backdrop-blur-md border-b border-[#1F293D] px-4 sm:px-6 py-3">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-        {/* Left: Brand / Logo */}
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-[0_0_15px_rgba(0,240,255,0.4)] group-hover:scale-105 transition-transform">
-            <Sparkles className="w-5 h-5 text-slate-950 fill-slate-950" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-xl tracking-wider font-hud text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-200 to-purple-400">
-                LEVELUP
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-400 font-mono">
-                SYSTEM
-              </span>
+    <header className="sticky top-0 z-40 w-full bg-[#0B0F19]/90 backdrop-blur-md border-b border-[#1F293D] px-3 sm:px-6 py-2.5 sm:py-3">
+      {(showNotifs || showUserMenu) && (
+        <div
+          className="fixed inset-0 z-30"
+          onClick={() => {
+            setShowNotifs(false);
+            setShowUserMenu(false);
+          }}
+        />
+      )}
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 relative z-40">
+        {/* Left: Mobile Menu Button + Brand / Logo */}
+        <div className="flex items-center gap-2 min-w-0">
+          {user && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifs(false);
+                setShowUserMenu(false);
+                setShowMobileDrawer(true);
+              }}
+              className="lg:hidden p-2 rounded-lg bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 text-slate-200 hover:text-cyan-400 transition-colors shrink-0"
+              aria-label="Open menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-[0_0_15px_rgba(0,240,255,0.4)] group-hover:scale-105 transition-transform shrink-0">
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-slate-950 fill-slate-950" />
             </div>
-            <p className="text-[10px] text-slate-400 font-mono tracking-tight hidden sm:block">
-              REAL-LIFE LEVELING PLATFORM
-            </p>
-          </div>
-        </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-extrabold text-lg sm:text-xl tracking-wider font-hud text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-200 to-purple-400 truncate">
+                  LEVELUP
+                </span>
+                <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-400 font-mono">
+                  SYSTEM
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-400 font-mono tracking-tight hidden sm:block">
+                REAL-LIFE LEVELING PLATFORM
+              </p>
+            </div>
+          </Link>
+        </div>
 
         {/* Center: Player Status Bar (Only when logged in) */}
         {user && (
@@ -140,7 +167,7 @@ export const Navbar: React.FC = () => {
         )}
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* PWA Install Button (shows when installable) */}
           {deferredPrompt && (
             <button
@@ -152,11 +179,11 @@ export const Navbar: React.FC = () => {
             </button>
           )}
 
-          {/* Install on Phone (QR) */}
+          {/* Install on Phone (QR) — desktop/tablet shortcut (also in mobile drawer & user menu) */}
           <button
             type="button"
             onClick={() => setShowInstallQR(true)}
-            className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-400 transition-colors text-xs font-mono"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-400 transition-colors text-xs font-mono"
             title="Scan QR Code to Install on Phone"
           >
             <QrCode className="w-4 h-4" />
@@ -177,8 +204,12 @@ export const Navbar: React.FC = () => {
               {/* Notification Bell */}
               <div className="relative">
                 <button
-                  onClick={() => setShowNotifs(!showNotifs)}
+                  onClick={() => {
+                    setShowUserMenu(false);
+                    setShowNotifs(!showNotifs);
+                  }}
                   className="p-2 rounded-lg bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 text-slate-300 hover:text-cyan-400 transition-colors relative"
+                  aria-label="Notifications"
                 >
                   <Bell className="w-4 h-4" />
                   {unreadCount > 0 && (
@@ -188,9 +219,9 @@ export const Navbar: React.FC = () => {
                   )}
                 </button>
 
-                {/* Notifications Dropdown */}
+                {/* Notifications Dropdown (viewport-safe on mobile) */}
                 {showNotifs && (
-                  <div className="absolute right-0 mt-2 w-80 bg-[#111827] border border-cyan-500/30 rounded-xl shadow-2xl p-4 z-50">
+                  <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[60px] sm:top-full sm:mt-2 w-auto sm:w-80 bg-[#111827] border border-cyan-500/30 rounded-xl shadow-2xl p-4 z-50">
                     <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
                       <span className="text-xs font-bold text-cyan-300 uppercase tracking-wider font-mono">
                         System Feed
@@ -228,57 +259,82 @@ export const Navbar: React.FC = () => {
               {/* User Dropdown */}
               <div className="relative">
                 <button
-                  onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="flex items-center gap-2 p-1.5 pl-2 rounded-xl bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 text-slate-200 transition-colors"
+                  onClick={() => {
+                    setShowNotifs(false);
+                    setShowUserMenu(!showUserMenu);
+                  }}
+                  className="flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 sm:pl-2 rounded-xl bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 text-slate-200 transition-colors"
+                  aria-label="Profile menu"
                 >
                   <div className="w-7 h-7 rounded-lg bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-xs font-bold text-cyan-300 font-mono">
                     {user.name.charAt(0).toUpperCase()}
                   </div>
-                  <span className="text-xs font-medium hidden sm:block">{user.name}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-xs font-medium hidden sm:block max-w-[110px] truncate">{user.name}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
                 </button>
 
                 {showUserMenu && (
-                  <div className="absolute right-0 mt-2 w-48 bg-[#111827] border border-slate-800 rounded-xl shadow-2xl p-2 z-50 space-y-1">
+                  <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[60px] sm:top-full sm:mt-2 w-auto sm:w-56 bg-[#111827] border border-slate-800 rounded-xl shadow-2xl p-2 z-50 space-y-1">
                     <div className="px-3 py-2 border-b border-slate-800">
-                      <p className="text-xs font-bold text-slate-200">{user.name}</p>
+                      <p className="text-xs font-bold text-slate-200 truncate">{user.name}</p>
                       <p className="text-[10px] text-slate-400 font-mono truncate">{user.email}</p>
+                      <div className="md:hidden mt-1.5 flex items-center gap-2 text-[10px] font-mono">
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/30 text-cyan-300">
+                          LVL {level}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-purple-950/70 border border-purple-500/30 text-purple-300">
+                          RANK {rank}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-500/30 text-amber-300">
+                          {tokens} Shields
+                        </span>
+                      </div>
                     </div>
                     <Link
                       to="/progression"
                       onClick={() => setShowUserMenu(false)}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-cyan-950 hover:text-cyan-300 transition-colors"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-slate-300 hover:bg-cyan-950 hover:text-cyan-300 transition-colors"
                     >
-                      <Award className="w-3.5 h-3.5" /> Character Progression
+                      <Award className="w-3.5 h-3.5 shrink-0" /> Character Progression
                     </Link>
                     <Link
                       to="/settings"
                       onClick={() => setShowUserMenu(false)}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-cyan-950 hover:text-cyan-300 transition-colors"
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-slate-300 hover:bg-cyan-950 hover:text-cyan-300 transition-colors"
                     >
-                      <User className="w-3.5 h-3.5" /> System Settings
+                      <User className="w-3.5 h-3.5 shrink-0" /> System Settings
                     </Link>
                     <button
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-rose-400 hover:bg-rose-950/40 transition-colors"
+                      type="button"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        setShowInstallQR(true);
+                      }}
+                      className="w-full sm:hidden flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-cyan-300 hover:bg-cyan-950 transition-colors"
                     >
-                      <LogOut className="w-3.5 h-3.5" /> Disconnect System
+                      <QrCode className="w-3.5 h-3.5 shrink-0" /> Share / Install QR
+                    </button>
+                    <button
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-rose-400 hover:bg-rose-950/40 transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5 shrink-0" /> Disconnect System
                     </button>
                   </div>
                 )}
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <Link
                 to="/login"
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+                className="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-colors"
               >
                 Log In
               </Link>
               <Link
                 to="/register"
-                className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-xs shadow-[0_0_15px_rgba(0,240,255,0.3)] hover:from-cyan-400 hover:to-blue-500 transition-all font-hud tracking-wider"
+                className="px-3 sm:px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-xs shadow-[0_0_15px_rgba(0,240,255,0.3)] hover:from-cyan-400 hover:to-blue-500 transition-all font-hud tracking-wider"
               >
                 AWAKEN
               </Link>
@@ -286,6 +342,11 @@ export const Navbar: React.FC = () => {
           )}
         </div>
       </div>
+      <MobileDrawer
+        isOpen={showMobileDrawer}
+        onClose={() => setShowMobileDrawer(false)}
+        onOpenQR={() => setShowInstallQR(true)}
+      />
       <InstallAppModal isOpen={showInstallQR} onClose={() => setShowInstallQR(false)} />
     </header>
   );

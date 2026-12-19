@@ -1,15 +1,9 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Swords, TrendingUp, Bot, Settings } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { PRIMARY_NAV_ITEMS, EXTRA_NAV_ITEMS } from './MobileNav';
 
-const navItems = [
-  { to: '/', label: 'Home', icon: LayoutDashboard, exact: true },
-  { to: '/quests', label: 'My Quests', icon: Swords },
-  { to: '/progression', label: 'Progress', icon: TrendingUp },
-  { to: '/coach', label: 'AI Coach', icon: Bot },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
+const navItems = [...PRIMARY_NAV_ITEMS, ...EXTRA_NAV_ITEMS];
 
 export const Sidebar: React.FC = () => {
   const { user } = useAuthStore();

@@ -106,7 +106,7 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Quick Stats Row */}
-          <div className="flex items-center gap-3 bg-[#0B0F19]/80 border border-slate-800 rounded-xl p-3 shrink-0">
+          <div className="flex items-center justify-around sm:justify-start gap-2 sm:gap-3 bg-[#0B0F19]/80 border border-slate-800 rounded-xl p-3 shrink-0 w-full sm:w-auto">
             <div className="text-center px-2.5">
               <div className="text-[10px] text-slate-500 font-mono uppercase">Done</div>
               <div className="text-lg font-bold text-cyan-300 font-mono">{completedQuests.length}/{quests.length}</div>

@@ -5,6 +5,7 @@ import { useNetworkStore } from './store/networkStore';
 import { api } from './services/api';
 import { Navbar } from './components/common/Navbar';
 import { Sidebar } from './components/common/Sidebar';
+import { MobileBottomNav } from './components/common/MobileNav';
 import { RewardAcquiredModal } from './components/common/RewardAcquiredModal';
 import { NetworkStatusBanner } from './components/common/NetworkStatusBanner';
 
@@ -96,14 +97,15 @@ const AppLayout: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col overflow-x-hidden">
       <Navbar />
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl">
+        <main className="flex-1 min-w-0 p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 overflow-y-auto max-w-7xl">
           <Outlet />
         </main>
       </div>
+      <MobileBottomNav />
       <RewardAcquiredModal />
     </div>
   );
