@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Shield, Volume2, VolumeX, Bell, User, LogOut, ChevronDown,
-  Sparkles, CheckCircle2, Flame, Award
+  Sparkles, CheckCircle2, Flame, Award, QrCode
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useQuestStore } from '../../store/questStore';
 import { api } from '../../services/api';
 import { NotificationItem } from '../../types';
+import { InstallAppModal } from './InstallAppModal';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuthStore();
@@ -17,6 +18,7 @@ export const Navbar: React.FC = () => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showInstallQR, setShowInstallQR] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   useEffect(() => {
@@ -150,6 +152,17 @@ export const Navbar: React.FC = () => {
             </button>
           )}
 
+          {/* Install on Phone (QR) */}
+          <button
+            type="button"
+            onClick={() => setShowInstallQR(true)}
+            className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#161F33] hover:bg-[#1E293B] border border-slate-800 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-400 transition-colors text-xs font-mono"
+            title="Scan QR Code to Install on Phone"
+          >
+            <QrCode className="w-4 h-4" />
+            <span className="hidden md:inline">Phone QR</span>
+          </button>
+
           {/* Sound Toggle */}
           <button
             onClick={toggleSound}
@@ -273,6 +286,7 @@ export const Navbar: React.FC = () => {
           )}
         </div>
       </div>
+      <InstallAppModal isOpen={showInstallQR} onClose={() => setShowInstallQR(false)} />
     </header>
   );
 };

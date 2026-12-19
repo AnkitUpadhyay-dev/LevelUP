@@ -1,0 +1,76 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build web assets & sync Capacitor Android
+        env:
+          VITE_API_URL: https://levelup-dn8g.onrender.com/api/v1
+          VITE_ANDROID_APK_URL: https://github.com/AnkitUpadhyay-dev/LevelUP/releases/latest/download/levelup.apk
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build Debug APK (pre-signed for direct phone install)
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK artifact
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ../levelup.apk
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: levelup-android-apk
+          path: levelup.apk
+
+      - name: Publish levelup.apk to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-apk
+          name: LevelUP Android APK
+          body: |
+            Automated Android APK build of LevelUP connected to `https://levelup-dn8g.onrender.com/api/v1`.
+            Download `levelup.apk` on your Android device and allow installation from your browser/files app.
+          files: levelup.apk
+          draft: false
+          prerelease: false
+          make_latest: true

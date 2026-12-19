@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Sparkles, ArrowRight, Lock, Mail, User as UserIcon, Trash2 } from 'lucide-react';
+import { Sparkles, ArrowRight, Lock, Mail, User as UserIcon, Trash2, QrCode } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { sounds } from '../utils/sound';
 import { capitalizeFirstLetter } from '../utils/text';
+import { InstallAppModal } from '../components/common/InstallAppModal';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showManualLogin, setShowManualLogin] = useState(savedAccounts.length === 0);
+  const [showInstallQR, setShowInstallQR] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,13 +192,23 @@ export const LoginPage: React.FC = () => {
           </form>
         )}
 
-        <div className="text-center pt-2 text-xs text-slate-400">
-          Unawakened Hunter?{' '}
-          <Link to="/register" className="text-cyan-400 font-bold hover:underline">
-            Initiate Awakening Registration
-          </Link>
+        <div className="text-center pt-2 text-xs text-slate-400 space-y-2">
+          <div>
+            Unawakened Hunter?{' '}
+            <Link to="/register" className="text-cyan-400 font-bold hover:underline">
+              Initiate Awakening Registration
+            </Link>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowInstallQR(true)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400 hover:text-cyan-300 transition-colors"
+          >
+            <QrCode className="w-3.5 h-3.5" /> Install Mobile App via QR
+          </button>
         </div>
       </motion.div>
+      <InstallAppModal isOpen={showInstallQR} onClose={() => setShowInstallQR(false)} />
     </div>
   );
 };

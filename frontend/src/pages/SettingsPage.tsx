@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   Settings, User, Shield, Download, CheckCircle2, Clock,
   Plus, Trash2, Edit2, Sparkles, BookOpen, Wind, Feather, Droplets,
-  Heart, X, AlertTriangle
+  Heart, X, AlertTriangle, QrCode
 } from 'lucide-react';
+import { InstallAppModal } from '../components/common/InstallAppModal';
 import { useAuthStore } from '../store/authStore';
 import { useQuestStore } from '../store/questStore';
 import { api } from '../services/api';
@@ -58,6 +59,7 @@ export const SettingsPage: React.FC = () => {
   const { soundEnabled, toggleSound } = useQuestStore();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showInstallQR, setShowInstallQR] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -601,6 +603,13 @@ export const SettingsPage: React.FC = () => {
           </Link>
           <button
             type="button"
+            onClick={() => setShowInstallQR(true)}
+            className="px-4 py-2 rounded-xl bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-xs font-mono text-cyan-300 transition-colors flex items-center gap-2"
+          >
+            <QrCode className="w-3.5 h-3.5" /> Install on Phone (QR)
+          </button>
+          <button
+            type="button"
             onClick={() => { setShowDeleteModal(true); setDeleteError(''); setDeletePassword(''); }}
             className="px-4 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-xs font-mono text-rose-300 transition-colors flex items-center gap-2"
           >
@@ -668,6 +677,7 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       )}
+      <InstallAppModal isOpen={showInstallQR} onClose={() => setShowInstallQR(false)} />
     </div>
   );
 };

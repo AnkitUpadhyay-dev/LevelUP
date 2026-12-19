@@ -21,6 +21,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { InstallPage } from './pages/InstallPage';
 
 // Verify Email Page (inline)
 const VerifyEmailPage: React.FC = () => {
@@ -130,6 +131,7 @@ export const App: React.FC = () => {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/install" element={<InstallPage />} />
 
         {/* Onboarding / Awakening Route */}
         <Route path="/onboarding" element={<OnboardingPage />} />
