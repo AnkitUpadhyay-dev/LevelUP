@@ -36,13 +36,15 @@ jobs:
           java-version: "21"
           cache: "gradle"
 
-      - name: Set up Android SDK & accept licenses
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 36 SDK & Build Tools
+      - name: Ensure Android 36 SDK & licenses (preinstalled SDK)
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(command -v sdkmanager || ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n 1)
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install frontend dependencies
         run: npm ci
@@ -58,9 +60,15 @@ jobs:
 
       - name: Build Debug APK (pre-signed for direct phone install)
         working-directory: frontend/android
+        shell: bash
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+            ERR_SUMMARY=$(grep -E "FAILURE:|What went wrong:|> " /tmp/gradle.log | tail -n 15 | tr '\n' ' ')
+            echo "::error::Gradle failed: $ERR_SUMMARY"
+            exit 1
+          fi
 
       - name: Rename APK artifact
         run: cp android/app/build/outputs/apk/debug/app-debug.apk ../levelup.apk
