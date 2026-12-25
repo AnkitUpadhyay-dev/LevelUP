@@ -6,6 +6,7 @@ import {
   Achievement, NotificationItem
 } from '../types';
 import { useNetworkStore } from '../store/networkStore';
+import { AUTH_STORAGE_KEYS, getAuthItem, setAuthItem, removeAuthItem } from '../utils/storage';
 
 export const APP_VERSION = '1.0.0';
 
@@ -46,9 +47,9 @@ function clearSlowTimer(config?: InternalAxiosRequestConfig) {
   }
 }
 
-// Attach JWT token from localStorage automatically
+// Attach JWT token from storage automatically
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('levelup_token');
+  const token = getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -56,11 +57,48 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+function syncRefreshedTokensToSavedAccounts(
+  oldRefreshToken: string,
+  newAccessToken: string,
+  newRefreshToken?: string,
+  refreshedEmail?: string
+) {
+  try {
+    const raw = getAuthItem(AUTH_STORAGE_KEYS.SAVED_ACCOUNTS);
+    if (!raw) return;
+    const accounts = JSON.parse(raw);
+    if (!Array.isArray(accounts)) return;
+    let changed = false;
+    const updated = accounts.map((acc: any) => {
+      const emailMatch =
+        refreshedEmail &&
+        typeof acc.email === 'string' &&
+        acc.email.toLowerCase() === refreshedEmail.toLowerCase();
+      const tokenMatch = acc.refreshToken === oldRefreshToken;
+      if (emailMatch || tokenMatch) {
+        changed = true;
+        return {
+          ...acc,
+          token: newAccessToken,
+          refreshToken: newRefreshToken ?? acc.refreshToken,
+          lastActive: Date.now(),
+        };
+      }
+      return acc;
+    });
+    if (changed) {
+      setAuthItem(AUTH_STORAGE_KEYS.SAVED_ACCOUNTS, JSON.stringify(updated));
+    }
+  } catch {
+    // ignore storage parse issues
+  }
+}
+
 // Shared refresh promise prevents race conditions across concurrent 401 responses
 let refreshPromise: Promise<string | null> | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = localStorage.getItem('levelup_refresh_token');
+  const refreshToken = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
   if (!refreshToken) return null;
 
   if (!refreshPromise) {
@@ -71,18 +109,26 @@ async function refreshAccessToken(): Promise<string | null> {
         { timeout: 65000, headers: { 'Content-Type': 'application/json' } }
       )
       .then((res) => {
-        const { access_token, refresh_token: nextRefresh } = res.data;
+        const { access_token, refresh_token: nextRefresh, user } = res.data;
         if (access_token) {
-          localStorage.setItem('levelup_token', access_token);
+          setAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, access_token);
         }
         if (nextRefresh) {
-          localStorage.setItem('levelup_refresh_token', nextRefresh);
+          setAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN, nextRefresh);
+        }
+        if (access_token) {
+          syncRefreshedTokensToSavedAccounts(refreshToken, access_token, nextRefresh, user?.email);
         }
         return access_token || null;
       })
-      .catch(() => {
-        localStorage.removeItem('levelup_token');
-        localStorage.removeItem('levelup_refresh_token');
+      .catch((err: AxiosError) => {
+        // Only wipe tokens when the server explicitly rejects the refresh token (401/403).
+        // Never wipe sessions on transient offline blips or Render cold-start timeouts.
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+          removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+        }
         return null;
       })
       .finally(() => {

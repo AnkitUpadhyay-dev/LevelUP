@@ -15,8 +15,10 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showManualLogin, setShowManualLogin] = useState(savedAccounts.length === 0);
+  const [forceManualLogin, setForceManualLogin] = useState(false);
   const [showInstallQR, setShowInstallQR] = useState(false);
+
+  const showSavedProfiles = savedAccounts.length > 0 && !forceManualLogin;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,10 +49,16 @@ export const LoginPage: React.FC = () => {
       sounds.playStartQuest();
       await switchAccount(accountEmail);
       navigate('/');
-    } catch {
-      setError(`Session expired for ${accountEmail}. Please enter password to log in again.`);
+    } catch (err: any) {
       setEmail(accountEmail);
-      setShowManualLogin(true);
+      setForceManualLogin(true);
+      if (err?.message === 'SIGNED_OUT') {
+        setError(`You signed out of ${accountEmail}. Enter your password to sign back in.`);
+      } else if (err?.response?.status === 401 || err?.response?.status === 403) {
+        setError(`Session expired for ${accountEmail}. Please enter your password to log in again.`);
+      } else {
+        setError(`Could not reach the server for ${accountEmail}. Check your internet connection or try again.`);
+      }
     } finally {
       setLoading(false);
     }
@@ -82,33 +90,46 @@ export const LoginPage: React.FC = () => {
         )}
 
         {/* Saved Accounts Quick Access */}
-        {savedAccounts.length > 0 && !showManualLogin ? (
+        {showSavedProfiles ? (
           <div className="space-y-4">
             <div className="text-xs font-mono text-slate-400 uppercase flex items-center justify-between">
               <span>Saved Hunter Profiles</span>
-              <span className="text-[10px] text-cyan-400">1-CLICK LOGIN</span>
+              <span className="text-[10px] text-cyan-400">QUICK ACCESS</span>
             </div>
             <div className="space-y-2">
-              {savedAccounts.map((acc) => (
+              {savedAccounts.map((acc) => {
+                const hasActiveSession = Boolean(acc.token || acc.refreshToken);
+                return (
                 <div
                   key={acc.email}
                   className="flex items-center justify-between p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/60 transition-all group cursor-pointer"
                   onClick={() => handleQuickSwitch(acc.email)}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/40 flex items-center justify-center font-bold text-cyan-300 text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/40 flex items-center justify-center font-bold text-cyan-300 text-sm shrink-0">
                       {acc.rank || 'E'}
                     </div>
-                    <div>
-                      <div className="text-sm font-semibold text-white group-hover:text-cyan-300 transition-colors">
-                        {acc.name}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-white group-hover:text-cyan-300 transition-colors truncate">
+                          {acc.name}
+                        </span>
+                        <span
+                          className={`text-[9px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                            hasActiveSession
+                              ? 'bg-emerald-950/70 border border-emerald-500/40 text-emerald-300'
+                              : 'bg-slate-800 border border-slate-700 text-slate-400'
+                          }`}
+                        >
+                          {hasActiveSession ? '1-CLICK' : 'PASSWORD'}
+                        </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-400">
+                      <div className="text-xs font-mono text-slate-400 truncate">
                         {acc.email} · Lv.{acc.level || 1}
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       title="Remove from device"
@@ -123,12 +144,13 @@ export const LoginPage: React.FC = () => {
                     <ArrowRight className="w-4 h-4 text-cyan-400 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <button
               type="button"
-              onClick={() => setShowManualLogin(true)}
+              onClick={() => setForceManualLogin(true)}
               className="w-full py-2.5 rounded-xl border border-dashed border-slate-700 hover:border-cyan-500/60 text-slate-300 hover:text-cyan-300 text-xs font-mono transition-all flex items-center justify-center gap-2"
             >
               <UserIcon className="w-3.5 h-3.5" />
@@ -136,12 +158,12 @@ export const LoginPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} method="post" autoComplete="on" className="space-y-4">
             {savedAccounts.length > 0 && (
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => setShowManualLogin(false)}
+                  onClick={() => setForceManualLogin(false)}
                   className="text-[11px] font-mono text-cyan-400 hover:underline flex items-center gap-1"
                 >
                   ← Back to Saved Profiles
@@ -149,13 +171,20 @@ export const LoginPage: React.FC = () => {
               </div>
             )}
             <div>
-              <label className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
                 Email Identifier
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-email"
+                  name="email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   placeholder="hunter@example.com"
                   value={email}
@@ -166,13 +195,16 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
+              <label htmlFor="login-password" className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
                 Security Cipher
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-password"
+                  name="password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   placeholder="••••••••"
                   value={password}
@@ -306,15 +338,18 @@ export const RegisterPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} method="post" autoComplete="on" className="space-y-4">
           <div>
-            <label className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
+            <label htmlFor="register-name" className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
               Hunter Name
             </label>
             <div className="relative">
               <UserIcon className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="register-name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 required
                 autoCapitalize="words"
                 placeholder="Alex Hunter"
@@ -326,13 +361,20 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
+            <label htmlFor="register-email" className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
               Email Identifier
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="register-email"
+                name="email"
                 type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 placeholder="hunter@example.com"
                 value={email}
@@ -343,13 +385,16 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
+            <label htmlFor="register-password" className="block text-xs font-mono text-slate-400 uppercase mb-1.5">
               Security Cipher
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="register-password"
+                name="password"
                 type="password"
+                autoComplete="new-password"
                 required
                 placeholder="••••••••"
                 value={password}

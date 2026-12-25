@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, Swords, TrendingUp, Bot, Settings,
-  Calendar, Dumbbell, QrCode, X, Shield, Sparkles
+  Calendar, Dumbbell, QrCode, X, Shield, Sparkles, ArrowLeftRight
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 
@@ -76,7 +76,8 @@ interface MobileDrawerProps {
 }
 
 export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onOpenQR }) => {
-  const { user } = useAuthStore();
+  const { user, switchProfile } = useAuthStore();
+  const navigate = useNavigate();
   const profile = user?.profile;
   const level = profile?.level || 1;
   const rank = profile?.rank || 'E';
@@ -188,6 +189,21 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, onO
             <QrCode className="w-4 h-4 shrink-0" />
             <span>Share / Mobile QR</span>
           </button>
+
+          {user && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                switchProfile();
+                navigate('/login');
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-amber-300 hover:bg-amber-950/40 transition-all"
+            >
+              <ArrowLeftRight className="w-4 h-4 shrink-0" />
+              <span>Switch Profile</span>
+            </button>
+          )}
         </nav>
 
         {/* Hunter Status Mini Card */}

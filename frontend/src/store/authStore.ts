@@ -1,6 +1,13 @@
 import { create } from 'zustand';
 import { User, Profile } from '../types';
 import { api } from '../services/api';
+import {
+  AUTH_STORAGE_KEYS,
+  hydrateAuthStorage,
+  getAuthItem,
+  setAuthItem,
+  removeAuthItem,
+} from '../utils/storage';
 
 export interface SavedAccount {
   id: number;
@@ -14,11 +21,9 @@ export interface SavedAccount {
   lastActive: number;
 }
 
-const ACCOUNTS_STORAGE_KEY = 'levelup_saved_accounts';
-
 const getSavedAccounts = (): SavedAccount[] => {
   try {
-    const raw = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    const raw = getAuthItem(AUTH_STORAGE_KEYS.SAVED_ACCOUNTS);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -27,7 +32,7 @@ const getSavedAccounts = (): SavedAccount[] => {
 
 const persistSavedAccounts = (accounts: SavedAccount[]) => {
   try {
-    localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+    setAuthItem(AUTH_STORAGE_KEYS.SAVED_ACCOUNTS, JSON.stringify(accounts));
   } catch (e) {
     console.error('Failed to save accounts registry', e);
   }
@@ -58,15 +63,31 @@ const upsertAccount = (user: User, token: string, refreshToken?: string) => {
   return accounts;
 };
 
+const clearSavedAccountTokens = (email: string) => {
+  const accounts = getSavedAccounts().map((a) =>
+    a.email.toLowerCase() === email.toLowerCase()
+      ? { ...a, token: '', refreshToken: undefined }
+      : a
+  );
+  persistSavedAccounts(accounts);
+  return accounts;
+};
+
+const isAuthError = (err: any): boolean => {
+  const status = err?.response?.status;
+  return status === 401 || status === 403;
+};
+
 interface AuthState {
   user: User | null;
   token: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   savedAccounts: SavedAccount[];
-  
+
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
+  switchProfile: () => void;
   logout: () => void;
   deleteAccount: (password: string) => Promise<void>;
   switchAccount: (email: string) => Promise<void>;
@@ -78,18 +99,20 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
-  token: localStorage.getItem('levelup_token'),
+  token: getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN),
   isLoading: true,
-  isAuthenticated: !!localStorage.getItem('levelup_token'),
+  isAuthenticated: !!getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN),
   savedAccounts: getSavedAccounts(),
 
   login: async (email, password) => {
     set({ isLoading: true });
     try {
       const data = await api.auth.login(email, password);
-      localStorage.setItem('levelup_token', data.access_token);
+      setAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, data.access_token);
       if (data.refresh_token) {
-        localStorage.setItem('levelup_refresh_token', data.refresh_token);
+        setAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN, data.refresh_token);
+      } else {
+        removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
       }
       const updatedAccounts = upsertAccount(data.user, data.access_token, data.refresh_token);
       set({
@@ -109,9 +132,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true });
     try {
       const data = await api.auth.register(email, password, name);
-      localStorage.setItem('levelup_token', data.access_token);
+      setAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, data.access_token);
       if (data.refresh_token) {
-        localStorage.setItem('levelup_refresh_token', data.refresh_token);
+        setAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN, data.refresh_token);
+      } else {
+        removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
       }
       const updatedAccounts = upsertAccount(data.user, data.access_token, data.refresh_token);
       set({
@@ -127,26 +152,69 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  /**
+   * Leave the active profile WITHOUT revoking its server refresh token so the user
+   * can return via 1-Click Login for up to 30 days on this device.
+   */
+  switchProfile: () => {
+    const { user, token } = get();
+    const activeRefresh = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN) || undefined;
+    let updatedAccounts = getSavedAccounts();
+    if (user && (token || activeRefresh)) {
+      updatedAccounts = upsertAccount(
+        user,
+        token || getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN) || '',
+        activeRefresh
+      );
+    }
+    removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+    removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+    set({
+      user: null,
+      token: null,
+      savedAccounts: updatedAccounts,
+      isAuthenticated: false,
+      isLoading: false,
+    });
+  },
+
+  /**
+   * Full sign-out: revokes this device's refresh token on the server and clears
+   * stored tokens from the saved account card while keeping name/email remembered.
+   */
   logout: () => {
-    const refreshToken = localStorage.getItem('levelup_refresh_token');
-    if (localStorage.getItem('levelup_token')) {
+    const currentEmail = get().user?.email;
+    const refreshToken = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+    if (getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN)) {
       api.auth.logout(refreshToken).catch(() => {});
     }
-    localStorage.removeItem('levelup_token');
-    localStorage.removeItem('levelup_refresh_token');
-    set({ user: null, token: null, isAuthenticated: false, isLoading: false });
+    let updatedAccounts = getSavedAccounts();
+    if (currentEmail) {
+      updatedAccounts = clearSavedAccountTokens(currentEmail);
+    }
+    removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+    removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+    set({
+      user: null,
+      token: null,
+      savedAccounts: updatedAccounts,
+      isAuthenticated: false,
+      isLoading: false,
+    });
   },
 
   deleteAccount: async (password: string) => {
     const currentEmail = get().user?.email;
     await api.auth.deleteAccount(password);
     if (currentEmail) {
-      const filtered = getSavedAccounts().filter((a) => a.email.toLowerCase() !== currentEmail.toLowerCase());
+      const filtered = getSavedAccounts().filter(
+        (a) => a.email.toLowerCase() !== currentEmail.toLowerCase()
+      );
       persistSavedAccounts(filtered);
       set({ savedAccounts: filtered });
     }
-    localStorage.removeItem('levelup_token');
-    localStorage.removeItem('levelup_refresh_token');
+    removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+    removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
     set({ user: null, token: null, isAuthenticated: false, isLoading: false });
   },
 
@@ -155,15 +223,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const target = savedAccounts.find((a) => a.email.toLowerCase() === email.toLowerCase());
     if (!target) return;
 
-    set({ isLoading: true });
-    localStorage.setItem('levelup_token', target.token);
-    if (target.refreshToken) {
-      localStorage.setItem('levelup_refresh_token', target.refreshToken);
+    if (!target.token && !target.refreshToken) {
+      throw new Error('SIGNED_OUT');
     }
+
+    set({ isLoading: true });
+    if (target.token) {
+      setAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, target.token);
+    } else {
+      removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+    }
+    if (target.refreshToken) {
+      setAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN, target.refreshToken);
+    } else {
+      removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+    }
+
     try {
       const user = await api.auth.getMe();
-      const latestToken = localStorage.getItem('levelup_token') || target.token;
-      const latestRefresh = localStorage.getItem('levelup_refresh_token') || target.refreshToken;
+      // Read the latest tokens in case Axios refreshed them during getMe()
+      const latestToken = getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN) || target.token;
+      const latestRefresh = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN) || target.refreshToken;
       const updated = upsertAccount(user, latestToken, latestRefresh);
       set({
         user,
@@ -173,15 +253,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isLoading: false,
       });
     } catch (err) {
-      // Token expired or invalid, remove token and let user enter password
-      localStorage.removeItem('levelup_token');
-      localStorage.removeItem('levelup_refresh_token');
-      set({
-        user: null,
-        token: null,
-        isAuthenticated: false,
-        isLoading: false,
-      });
+      if (isAuthError(err)) {
+        const updated = clearSavedAccountTokens(email);
+        removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+        removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+        set({
+          user: null,
+          token: null,
+          savedAccounts: updated,
+          isAuthenticated: false,
+          isLoading: false,
+        });
+      } else {
+        set({ isLoading: false });
+      }
       throw err;
     }
   },
@@ -192,25 +277,61 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ savedAccounts: accounts });
     const { user } = get();
     if (user && user.email.toLowerCase() === email.toLowerCase()) {
-      localStorage.removeItem('levelup_token');
+      const refreshToken = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+      if (getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN)) {
+        api.auth.logout(refreshToken).catch(() => {});
+      }
+      removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+      removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
       set({ user: null, token: null, isAuthenticated: false });
     }
   },
 
   checkAuth: async () => {
-    const token = localStorage.getItem('levelup_token');
-    if (!token) {
-      set({ user: null, isAuthenticated: false, isLoading: false, savedAccounts: getSavedAccounts() });
+    await hydrateAuthStorage();
+    const savedAccounts = getSavedAccounts();
+    const token = getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+    const refreshToken = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+
+    if (!token && !refreshToken) {
+      set({ user: null, token: null, isAuthenticated: false, isLoading: false, savedAccounts });
       return;
     }
 
     try {
       const user = await api.auth.getMe();
-      const updatedAccounts = upsertAccount(user, token);
-      set({ user, token, savedAccounts: updatedAccounts, isAuthenticated: true, isLoading: false });
+      // Read freshly refreshed tokens AFTER getMe() completes to avoid overwriting with stale values
+      const latestToken = getAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN) || token || '';
+      const latestRefresh = getAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN) || refreshToken || undefined;
+      const updatedAccounts = upsertAccount(user, latestToken, latestRefresh);
+      set({
+        user,
+        token: latestToken,
+        savedAccounts: updatedAccounts,
+        isAuthenticated: true,
+        isLoading: false,
+      });
     } catch (err) {
-      localStorage.removeItem('levelup_token');
-      set({ user: null, token: null, isAuthenticated: false, isLoading: false, savedAccounts: getSavedAccounts() });
+      if (isAuthError(err)) {
+        removeAuthItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN);
+        removeAuthItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
+        set({
+          user: null,
+          token: null,
+          isAuthenticated: false,
+          isLoading: false,
+          savedAccounts: getSavedAccounts(),
+        });
+      } else {
+        // Offline or cold-start failure: preserve saved credentials rather than wiping them
+        set({
+          user: null,
+          token,
+          isAuthenticated: false,
+          isLoading: false,
+          savedAccounts,
+        });
+      }
     }
   },
 

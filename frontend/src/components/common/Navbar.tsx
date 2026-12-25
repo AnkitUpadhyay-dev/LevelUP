@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Shield, Volume2, VolumeX, Bell, User, LogOut, ChevronDown,
-  Sparkles, Award, QrCode, Menu
+  Sparkles, Award, QrCode, Menu, ArrowLeftRight
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useQuestStore } from '../../store/questStore';
@@ -12,7 +12,7 @@ import { InstallAppModal } from './InstallAppModal';
 import { MobileDrawer } from './MobileNav';
 
 export const Navbar: React.FC = () => {
-  const { user, logout } = useAuthStore();
+  const { user, logout, switchProfile } = useAuthStore();
   const { soundEnabled, toggleSound } = useQuestStore();
   const navigate = useNavigate();
 
@@ -75,7 +75,14 @@ export const Navbar: React.FC = () => {
     }
   };
 
+  const handleSwitchProfile = () => {
+    setShowUserMenu(false);
+    switchProfile();
+    navigate('/login');
+  };
+
   const handleLogout = () => {
+    setShowUserMenu(false);
     logout();
     navigate('/login');
   };
@@ -315,10 +322,20 @@ export const Navbar: React.FC = () => {
                       <QrCode className="w-3.5 h-3.5 shrink-0" /> Share / Install QR
                     </button>
                     <button
+                      type="button"
+                      onClick={handleSwitchProfile}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-amber-300 hover:bg-amber-950/40 transition-colors"
+                      title="Keep this account saved for 1-click login"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" /> Switch Profile (Keep Saved)
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleLogout}
                       className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-rose-400 hover:bg-rose-950/40 transition-colors"
+                      title="Revoke session token — password required next login"
                     >
-                      <LogOut className="w-3.5 h-3.5 shrink-0" /> Disconnect System
+                      <LogOut className="w-3.5 h-3.5 shrink-0" /> Sign Out &amp; Revoke Session
                     </button>
                   </div>
                 )}
